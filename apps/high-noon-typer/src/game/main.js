@@ -24,7 +24,7 @@ class Game {
     this.world = new World($('#game')); try { await this.world.load(k => { $('#load i').style.transform = `scaleX(${k})`; }); } catch (e) { console.error(e); $('#load p').textContent = 'モデルを読み込めませんでした。通信を確かめて、ページを再読み込みしてください。'; return; }
     this.gun = new FPGun(this.world); this.portraits(); setVolume(save.sfx, save.mus); $('#load').remove(); this.state = 'menu'; this.menu();
     addEventListener('keydown', e => this.onKey(e)); addEventListener('pointerdown', () => { initAudio(); }); addEventListener('blur', () => { if (this.state === 'play' && !this.hold && !this.mode.over) this.pause(); });
-    let last = performance.now(); const loop = now => { const raw = Math.min(.05, (now - last) / 1000); last = now; this.step(raw); this.world.render(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+    let last = performance.now(); const loop = now => { const raw = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; this.step(raw); this.world.render(); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
   }
   step(raw) { this.raw = raw; if (this.state === 'pause') return; const dt = raw * this.scale; this.clock += raw; if (this.state === 'play' && !this.hold) this.mode.update(dt); if (this.hero) this.hero.update(raw); this.gun.update(raw); this.world.update(this.hold ? raw * .3 : dt, raw); }
   portraits() {
