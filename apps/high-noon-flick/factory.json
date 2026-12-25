@@ -1,0 +1,19 @@
+{
+  "name": "HIGH NOON FLICK",
+  "description": "フリックで抜け。西部劇の3D早打ちゲーム（スマホ・縦画面専用）",
+  "platforms": [
+    "web"
+  ],
+  "status": "wip",
+  "publishedAt": "",
+  "links": {
+    "web": "https://high-noon-flick.pages.dev"
+  },
+  "thumbnail": "public/thumbnail.jpg",
+  "tags": [
+    "ゲーム",
+    "フリック入力",
+    "3D",
+    "西部劇"
+  ]
+}

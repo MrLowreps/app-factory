@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1c120b">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>HIGH NOON FLICK — 真昼の早打ち</title>
+<meta name="description" content="スマホのフリック入力で遊ぶ、西部劇の3D早打ちゲーム。決闘・防衛戦・射撃場・修行の4モード。">
+<meta property="og:type" content="website"><meta property="og:title" content="HIGH NOON FLICK — 真昼の早打ち"><meta property="og:description" content="スマホのフリック入力で遊ぶ、西部劇の3D早打ちゲーム。決闘・防衛戦・射撃場・修行の4モード。"><meta property="og:url" content="https://high-noon-flick.pages.dev/"><meta property="og:image" content="https://high-noon-flick.pages.dev/thumbnail.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts/fonts.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="game"></canvas>
+    <div id="eye"></div><div id="flash"></div><div id="bars"></div>
+    <div id="hud"><button id="b-pause" aria-label="一時停止"><i></i><i></i></button><div id="h-left"></div><div id="h-right"></div><button id="b-guide"></button><div id="h-bar"><i></i></div></div>
+    <div id="labels"></div>
+    <div id="combo"></div>
+    <button id="b-eye"><i></i><span>デッドアイ</span></button>
+    <div id="banner"></div>
+    <div id="panel"><div class="pw"></div><div class="pt"><i></i></div></div>
+  </div>
+  <div id="deck"><div id="keys"></div></div>
+  <div id="bubble"></div>
+  <div id="screen"></div>
+  <div id="toasts"></div>
+  <div id="load"><h1>HIGH NOON FLICK</h1><div><i></i></div><p>町に馬を走らせている…</p></div>
+</div>
+<div id="turn"><b>縦に持ってください</b><span>このゲームは縦画面で遊びます</span></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
