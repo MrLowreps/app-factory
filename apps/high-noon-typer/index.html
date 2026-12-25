@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HIGH NOON TYPER — 真昼の早打ち</title>
+<meta name="description" content="合図と同時に抜け。西部劇の3D早打ちタイピングゲーム。決闘・防衛戦・射撃場・列車追跡・修行の5モード。">
+<meta property="og:type" content="website"><meta property="og:title" content="HIGH NOON TYPER — 真昼の早打ち"><meta property="og:description" content="合図と同時に抜け。西部劇の3D早打ちタイピングゲーム。決闘・防衛戦・射撃場・列車追跡・修行の5モード。"><meta property="og:url" content="https://high-noon-typer.pages.dev/"><meta property="og:image" content="https://high-noon-typer.pages.dev/thumbnail.jpg"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/fonts/fonts.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="eye"></div><div id="flash"></div>
+<div id="labels"></div>
+<div id="hud">
+  <div class="hl"><div id="h-lives"></div></div>
+  <div class="hc"><div id="h-center"></div><div class="hb"><i id="h-bar"></i></div></div>
+  <div class="hr"><div id="h-right"></div></div>
+</div>
+<div id="gauge"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46"/><circle class="ch" cx="50" cy="21" r="10.5"/><circle class="ch" cx="75" cy="35.5" r="10.5"/><circle class="ch" cx="75" cy="64.5" r="10.5"/><circle class="ch" cx="50" cy="79" r="10.5"/><circle class="ch" cx="25" cy="64.5" r="10.5"/><circle class="ch" cx="25" cy="35.5" r="10.5"/><circle cx="50" cy="50" r="5"/></svg><span>Enter でデッドアイ</span></div>
+<div id="combo"></div>
+<div id="panel"><div class="pw"></div><div class="pt"><i></i></div></div>
+<div id="kbwrap"></div>
+<div id="bars"></div>
+<div id="banner"></div>
+<div id="screen"></div>
+<div id="toasts"></div>
+<div id="load"><h1>HIGH NOON TYPER</h1><div><i></i></div><p>町に馬を走らせている…</p></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

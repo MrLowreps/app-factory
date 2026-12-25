@@ -1,0 +1,19 @@
+{
+  "name": "HIGH NOON TYPER",
+  "description": "合図と同時に抜け。西部劇の3D早打ちタイピングゲーム（PC・キーボード専用）",
+  "platforms": [
+    "web"
+  ],
+  "status": "wip",
+  "publishedAt": "",
+  "links": {
+    "web": "https://high-noon-typer.pages.dev"
+  },
+  "thumbnail": "public/thumbnail.jpg",
+  "tags": [
+    "ゲーム",
+    "タイピング",
+    "3D",
+    "西部劇"
+  ]
+}
