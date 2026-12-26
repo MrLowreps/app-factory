@@ -1,4 +1,4 @@
-// PC版の写し。体の重さ：ばねで遅れて動く関節、地面に固定した足と踏み直し、撃たれて崩れ落ちる体（物理計算）
+// PC版の写しに、ひざから崩れるときの股関節の曲がりの限り（limits の hip）と、うつぶせの胸の厚みを足したもの。体の重さ：ばねで遅れて動く関節、地面に固定した足と踏み直し、撃たれて崩れ落ちる体（物理計算）
 // 骨は全部まっすぐ上向き・回転なし。ひざは shin.rotation.x が正、ひじは fore.rotation.x が負に曲がる。
 import * as THREE from 'three';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), cl = (v, a, b) => Math.min(b, Math.max(a, v)), sm = x => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -100,9 +100,11 @@ export class Ragdoll {
     for (const n of NM) { const p = P[n], v = D.copy(p).sub(O[n]).lerp(av, .022).clampLength(0, 9 * H); if (v.y > 0 && down) v.y *= .90; O[n].copy(p); p.add(v); p.y -= 9.8 * H * H; }
     // 力が抜けるまでの短い間、まだ立とうとする
     const hold = kind === 'knees' ? Math.max(0, 1 - t / .34) * .72 : kind === 'back' ? Math.max(0, 1 - t / .30) * .8 : 0; if (hold) for (const n of ['hL', 'hR', 'sL', 'sR', 'hd']) P[n].y += 9.8 * H * H * hold;
-    if (kind === 'knees') { const b = this.basis(), up = t < .85 ? 1 : 0; if (t < .55) { const c = P.aL.clone().add(P.aR).multiplyScalar(.5); for (const n of ['kL', 'kR']) { const g = .40 * k - P[n].clone().sub(c).dot(this.fw); if (g > 0) P[n].addScaledVector(this.fw, Math.min(g, .3) * 95 * H * H); P[n].y -= 5 * H * H; } for (const n of ['hL', 'hR', 'sL', 'sR', 'hd']) { const g = .34 * k - P[n].clone().sub(c).dot(this.fw); if (g > 0) P[n].addScaledVector(this.fw, g * 26 * H * H); } } if (up) { const e = b.sm.clone().sub(b.hm); e.y = 0; e.addScaledVector(this.fw, -.10 * k); for (const n of ['sL', 'sR', 'hd']) P[n].addScaledVector(e, -70 * H * H); for (const n of ['hL', 'hR']) P[n].addScaledVector(e, 70 * H * H); } else if (t < 1.5) for (const n of ['sL', 'sR', 'hd']) P[n].addScaledVector(this.fw, 7 * H * H); }
+    if (kind === 'knees') { const b = this.basis(), up = t < .6 ? 1 : 0; if (t < .55) { const c = P.aL.clone().add(P.aR).multiplyScalar(.5); for (const n of ['kL', 'kR']) { const g = .40 * k - P[n].clone().sub(c).dot(this.fw); if (g > 0) P[n].addScaledVector(this.fw, Math.min(g, .3) * 95 * H * H); P[n].y -= 5 * H * H; } for (const n of ['hL', 'hR', 'sL', 'sR', 'hd']) { const g = .34 * k - P[n].clone().sub(c).dot(this.fw); if (g > 0) P[n].addScaledVector(this.fw, g * 26 * H * H); } } if (up) { const e = b.sm.clone().sub(b.hm); e.y = 0; e.addScaledVector(this.fw, -.10 * k); for (const n of ['sL', 'sR', 'hd']) P[n].addScaledVector(e, -70 * H * H); for (const n of ['hL', 'hR']) P[n].addScaledVector(e, 70 * H * H); } else if (t < 1.8) {   // ひざを軸に前へ倒れる：腰をひざより前へ、胸を腰より前へ
+        const kn = P.kL.clone().add(P.kR).multiplyScalar(.5), gh = cl(.40 * k - b.hm.clone().sub(kn).dot(this.fw), 0, .4), gs = cl(.52 * k - b.sm.clone().sub(b.hm).dot(this.fw), 0, .4); for (const n of ['hL', 'hR']) P[n].addScaledVector(this.fw, gh * 70 * H * H); for (const n of ['sL', 'sR', 'hd']) P[n].addScaledVector(this.fw, (gh * 70 + gs * 25) * H * H);
+      } }
     if (t < 1.1 && (kind === 'knees' || kind === 'back' && t < .5)) { const b = this.basis(), c = b.hm.clone().lerp(b.sm, .62).addScaledVector(b.z, .17 * k); for (const [n, f] of [['wL', 60], ['wR', kind === 'knees' ? 34 : 0]]) { const e = c.clone().sub(P[n]); P[n].addScaledVector(e, f * H * H); for (const m of ['sL', 'sR', 'hL', 'hR']) P[m].addScaledVector(e, -f * H * H * MASS[n] / 26); } }   // 撃たれた胸を手で押さえる
-    this.con = {}; for (const n of NM) this.V0[n] = (P[n].y - O[n].y) / H;
+    this.prone = sm(-this.basis().z.y); this.con = {}; for (const n of NM) this.V0[n] = (P[n].y - O[n].y) / H;
     for (let i = 0; i < 9; i++) {
       for (const [a, b, L, s] of this.C) { const p = P[a], q = P[b], wa = this.w[a], wb = this.w[b]; D.copy(q).sub(p); const l = D.length() || 1e-6; D.multiplyScalar((l - L) / l * s / (wa + wb)); p.addScaledVector(D, wa); q.addScaledVector(D, -wb); }
       this.limits(); for (const n of NM) this.ground(n);
@@ -127,9 +129,11 @@ export class Ragdoll {
       const c = sh.clone().add(wr).multiplyScalar(.5), r = el.clone().sub(c).dot(z); if (r > .01 * k) { el.addScaledVector(z, -(r - .01 * k) * .4); wr.addScaledVector(z, (r - .01 * k) * .2); }
       for (const [p, R] of [[el, .20], [wr, .19]]) { const q2 = p.clone().sub(b.hm), y = q2.dot(b.y); if (y > -.12 * k && y < .52 * k) { const o2 = q2.dot(x), zz = q2.dot(z), dd = Math.hypot(o2 * .82, zz * 1.25); if (dd < R * k) { const c2 = (R * k - dd) * .5; if (Math.abs(zz) > .11 * k) p.addScaledVector(z, Math.sign(zz) * c2); else p.addScaledVector(x, e * c2); } } }
     }
+    // 股関節：太ももが胸へ折りたたまれて体が潰れないようにする。ひざをついたあとは曲がりの限りをゆるやかに伸ばし、前へまっすぐ倒す
+    const hip = this.kind === 'knees' ? 75 + 85 * sm((this.t - .65) / .8) : this.kind === 'back' ? 65 + 75 * sm((this.t - .35) / .8) : 65, tr = P.sL.distanceTo(P.hL), th2 = TH * k, dm = Math.sqrt(tr * tr + th2 * th2 - 2 * tr * th2 * Math.cos(hip / 57.3)); for (const s of ['L', 'R']) this.far('k' + s, 's' + s, dm);
     this.far('kL', 'kR', .13 * k); this.far('aL', 'aR', .13 * k);
   }
-  ground(n) { const p = this.P[n], y = this.floor(p) + RAD[n] * this.k; if (p.y < y) { p.y = y; this.con[n] = this.con.any = 1; } }
+  ground(n) { const p = this.P[n], y = this.floor(p) + (RAD[n] + (n === 'sL' || n === 'sR' ? .05 * this.prone : n === 'hL' || n === 'hR' ? .015 * this.prone : 0)) * this.k; if (p.y < y) { p.y = y; this.con[n] = this.con.any = 1; } }
   /** 床に触れた点：落ちる勢いを消し、こすれて止まる。carry は走る列車から見て地面が流れる速さ */
   rub(n, carry) {
     const p = this.P[n], o = this.O[n], foot = n[0] === 'a', low = this.kind === 'train' && p.y < 1, fr = foot ? (this.t < .5 ? .5 : .12) : n === 'hd' ? .10 : n[0] === 'k' ? .45 : .22, vy = -this.V0[n]; o.y = p.y; o.x += (p.x - o.x) * fr; o.z += (p.z - (low ? carry * H : 0) - o.z) * (low ? .05 : fr);
