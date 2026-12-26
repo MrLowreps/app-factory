@@ -12,14 +12,14 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), R = (a, b) => a + Math.random
 
 // spk は「ふつう」で1回のフリック（切り替えキーも1回）に使える秒数。PC版の1打ぶんの約2倍にしてある
 export const OUTLAWS = [
-  { name: '酔いどれジム', en: 'WHISKEY JIM', prize: 100, hp: 2, spk: 1.6, lv: ['short'], time: 'noon', say: 'ヒック…　三つに見えるぜ、お前さんが。', look: { acc: ['hat_bowler', 'acc_hair', 'acc_beard', 'acc_neck'], col: { Shirt: '#a88a5a', Hat: '#4a3a30', Hair: '#a8552a', Beard: '#a8552a', Bandana: '#4c7a74', Pants: '#5a4a3a' } } },
-  { name: '陽気なペドロ', en: 'PEDRO THE FAST TALKER', prize: 250, hp: 3, spk: 1.28, lv: ['short', 'short', 'medium'], time: 'noon', say: 'アミーゴ、墓石に刻む言葉は決めたか？', look: { acc: ['hat_sombrero', 'acc_hair', 'acc_mustache', 'acc_poncho'], col: { Hat: '#b8915a', Poncho: '#9a3a2a', Skin: '#a8744c', Hair: '#1a120e' } } },
-  { name: '金庫破りのヴィンス', en: 'VAULT VINCE', prize: 500, hp: 3, spk: 1.05, lv: ['medium'], time: 'sunset', say: 'お前の命も、開けてみりゃ空っぽさ。', look: { acc: ['hat_bowler', 'acc_hair', 'acc_mask', 'acc_vest'], col: { Shirt: '#d8d0bc', Vest: '#2a2a30', Hat: '#1e1c1e', Bandana: '#22222a', Pants: '#2e2c30' } } },
-  { name: '片目のコール', en: 'ONE-EYE COLE', prize: 900, hp: 3, spk: .88, lv: ['medium'], time: 'storm', say: '片目で足りる。お前を見るにはな。', feint: .35, look: { acc: ['hat_cowboy', 'acc_longhair', 'acc_patch', 'acc_mustache', 'acc_vest', 'acc_neck'], col: { Shirt: '#5a6a72', Vest: '#4a2e1c', Hat: '#2a211c', Hair: '#8a857c' } } },
-  { name: '葬儀屋モーガン', en: 'UNDERTAKER MORGAN', prize: 1500, hp: 4, spk: .75, lv: ['medium', 'medium', 'long'], time: 'night', say: '寸法はもう測ってある。いい棺だぞ。', feint: .5, look: { acc: ['hat_bowler', 'acc_longhair', ...coat], col: { Shirt: '#c8c0ae', Coat: '#1c1b1f', Hat: '#161518', Hair: '#c8c4b8', Pants: '#1e1d20', Skin: '#c9ab90' } } },
-  { name: '赤髭のブロック', en: 'REDBEARD BROCK', prize: 2400, hp: 4, spk: .64, lv: ['medium', 'long'], time: 'sunset', say: 'ガハハ！　でかい的に当ててみな！', feint: .5, look: { scale: 1.16, acc: ['hat_cowboy', 'acc_hair', 'acc_beard', 'acc_vest', 'acc_cigar'], col: { Shirt: '#4a5a44', Vest: '#5a3420', Hair: '#b4431c', Hat: '#6a4a2e' } } },
-  { name: '毒蛇のキャシディ', en: 'VIPER CASSIDY', prize: 4000, hp: 4, spk: .54, lv: ['long', 'medium'], time: 'storm', say: '噛まれたと気づく頃には、終わってる。', feint: .65, look: { acc: ['hat_cowboy', 'acc_longhair', 'acc_mask', ...coat], col: { Shirt: '#3a4a34', Coat: '#3e4a36', Hat: '#2a3226', Bandana: '#7a9a3a', Hair: '#1c1612' } } },
-  { name: '悪魔のディアブロ', en: 'EL DIABLO', prize: 8000, hp: 5, spk: .46, lv: ['long'], time: 'night', say: '……………。', feint: .7, look: { scale: 1.05, acc: ['hat_sombrero', 'acc_longhair', 'acc_mustache', 'acc_poncho', 'acc_cigar'], col: { Hat: '#15120f', Poncho: '#17151a', PonchoStripe: '#a8261c', Shirt: '#1a1a1c', Pants: '#19181a', Hair: '#0e0b0a', Skin: '#b88a68' } } },
+  { name: '酔いどれジム', en: 'WHISKEY JIM', prize: 100, hp: 2, spk: 1.6, lv: ['short'], time: 'noon', say: 'ヒック…　三つに見えるぜ、お前さんが。', look: { face: { gaunt: .1, heavy: .75, nose: .9, square: .2 }, frown: -.1, acc: ['hat_bowler', 'acc_hair', 'acc_beard', 'acc_neck'], col: { Shirt: '#a88a5a', Hat: '#4a3a30', Hair: '#84482a', Bandana: '#4c7a74', Pants: '#5a4a3a' } } },
+  { name: '陽気なペドロ', en: 'PEDRO THE FAST TALKER', prize: 250, hp: 3, spk: 1.28, lv: ['short', 'short', 'medium'], time: 'noon', say: 'アミーゴ、墓石に刻む言葉は決めたか？', look: { face: { gaunt: 0, heavy: .5, nose: .5, square: .3 }, frown: 0, acc: ['hat_sombrero', 'acc_hair', 'acc_mustache', 'acc_poncho'], col: { Hat: '#c4a468', Poncho: '#9a3a2a', Skin: '#a8744c', Hair: '#1a120e' } } },
+  { name: '金庫破りのヴィンス', en: 'VAULT VINCE', prize: 500, hp: 3, spk: 1.05, lv: ['medium'], time: 'sunset', say: 'お前の命も、開けてみりゃ空っぽさ。', look: { face: { gaunt: .5, heavy: 0, nose: .3, square: .2 }, acc: ['hat_bowler', 'acc_hair', 'acc_mask', 'acc_vest'], col: { Shirt: '#d8d0bc', Vest: '#2a2a30', Hat: '#1e1c1e', Bandana: '#22222a', Pants: '#2e2c30' } } },
+  { name: '片目のコール', en: 'ONE-EYE COLE', prize: 900, hp: 3, spk: .88, lv: ['medium'], time: 'storm', say: '片目で足りる。お前を見るにはな。', feint: .35, look: { face: { gaunt: .9, heavy: 0, nose: .7, square: .5 }, frown: .6, acc: ['hat_cowboy', 'acc_longhair', 'acc_patch', 'acc_mustache', 'acc_vest', 'acc_neck'], col: { Shirt: '#5a6a72', Vest: '#4a2e1c', Hat: '#2a211c', Hair: '#8a857c' } } },
+  { name: '葬儀屋モーガン', en: 'UNDERTAKER MORGAN', prize: 1500, hp: 4, spk: .75, lv: ['medium', 'medium', 'long'], time: 'night', say: '寸法はもう測ってある。いい棺だぞ。', feint: .5, look: { face: { gaunt: 1.35, heavy: 0, nose: .8, square: 0 }, frown: .3, acc: ['hat_bowler', 'acc_longhair', ...coat], col: { Shirt: '#c8c0ae', Coat: '#1c1b1f', Hat: '#161518', Hair: '#c8c4b8', Pants: '#1e1d20', Skin: '#c9ab90' } } },
+  { name: '赤髭のブロック', en: 'REDBEARD BROCK', prize: 2400, hp: 4, spk: .64, lv: ['medium', 'long'], time: 'sunset', say: 'ガハハ！　でかい的に当ててみな！', feint: .5, look: { face: { gaunt: 0, heavy: .9, nose: .8, square: .7 }, frown: .7, scale: 1.16, acc: ['hat_cowboy', 'acc_hair', 'acc_beard', 'acc_vest', 'acc_cigar'], col: { Shirt: '#4a5a44', Vest: '#5a3420', Hair: '#86381c', Hat: '#6a4a2e' } } },
+  { name: '毒蛇のキャシディ', en: 'VIPER CASSIDY', prize: 4000, hp: 4, spk: .54, lv: ['long', 'medium'], time: 'storm', say: '噛まれたと気づく頃には、終わってる。', feint: .65, look: { face: { gaunt: .7, heavy: 0, nose: 0, square: .1 }, frown: .55, acc: ['hat_cowboy', 'acc_longhair', 'acc_mask', ...coat], col: { Shirt: '#3a4a34', Coat: '#3e4a36', Hat: '#2a3226', Bandana: '#4a5638', Hair: '#1c1612' } } },
+  { name: '悪魔のディアブロ', en: 'EL DIABLO', prize: 8000, hp: 5, spk: .46, lv: ['long'], time: 'night', say: '……………。', feint: .7, look: { face: { gaunt: .8, heavy: 0, nose: .6, square: .45 }, frown: 1, scale: 1.05, acc: ['hat_sombrero', 'acc_longhair', 'acc_mustache', 'acc_poncho', 'acc_cigar'], col: { Hat: '#15120f', Poncho: '#17151a', PonchoStripe: '#a8261c', Shirt: '#1a1a1c', Pants: '#19181a', Hair: '#0e0b0a', Skin: '#b88a68' } } },
 ];
 
 class Mode {
@@ -36,12 +36,16 @@ const EX = .1, EZ = -7;     // 相手の立ち位置
 export class Duel extends Mode {
   constructor(g, o) { super(g); this.id = 'duel'; this.n = o.n; this.o = OUTLAWS[o.n]; }
   start() {
-    const w = this.w, o = this.o; w.setTime(o.time); w.show('town'); setWind(w.dust ? .3 : .12); music('duel'); this.life = 3; this.hp = o.hp; this.best = 99; this.phase = 'intro';
-    const e = this.e = new Actor(w, o.look); this.actors.push(e); e.root.position.set(EX, 0, EZ); e.set('ready', 4); e.stay = 99; e.receive(false); const H = 1.68 * (o.look.scale || 1); letterbox(true); hud.show(false); this.gun.snap(false);
-    w.setCam([EX - .4, H + .03, EZ + 1.6], [EX, H - .06, EZ], 34); w.toCam([EX + .35, H - .04, EZ + 1.65], [EX, H - .06, EZ], 3.2, 30); banner(o.name, `${o.en}<br><q>${o.say}</q>`, 'name', 3.1); play('bell'); this.after(3.1, () => this.wide());
+    const w = this.w, o = this.o; w.setTime(o.time); w.show('town'); setWind(w.dust ? .3 : .12); music('duel'); this.life = 3; this.hp = o.hp; this.best = 99; this.phase = 'intro'; letterbox(true); hud.show(false); this.gun.snap(false);
+    const e = this.e = new Actor(w, o.look), k = o.look.scale || 1, H = 1.68 * k; this.actors.push(e); e.root.position.set(EX, 0, EZ - .65); e.rig.plant(); e.set('ready', 4); e.stay = 99; e.stare = true; e.squint = .12; this.stepIn = true;
+    const at = ([x, y, z]) => [EX + x, y, EZ + z], cut = (a, la, fa, b, lb, fb, s, key) => { w.setCam(at(a), at(la), fa); w.toCam(at(b), at(lb), s, fb); w.keyLight(V(...at(key))); }, on = (s, f) => this.after(s, () => { if (this.phase === 'intro') f(); });
+    // 導入の3カット：歩み寄るブーツ → 腰の銃 → 顔と名前
+    w.closeShadow(V(EX, 1, EZ)); play('bell'); cut([-.75, .12, 1.45], [-.03, .22, -.1], 30, [-.6, .13, 1.4], [0, .23, 0], 28, 1, [-1.4, 1, 1.2]); for (const s of [.18, .53, .88]) on(s, () => play('step'));
+    on(.95, () => { this.stepIn = false; e.root.position.z = EZ; play('draw'); cut([-1.1, 1.02 * k, 1.25], [-.12, .9 * k, 0], 26, [-1, .98 * k, 1.2], [-.13, .9 * k, 0], 24, .85, [-1.6, 1.7, 1.2]); });
+    on(1.75, () => { e.talk = 1.5; cut([-.4, H + .04, 1.5], [0, H - .06, 0], 30, [.32, H - .03, 1.42], [0, H - .06, 0], 27, 2.6, [-1, H + .35, 1.3]); banner(o.name, `${o.en}<br><q>${o.say}</q>`, 'name', 2.5); }); on(4.2, () => this.wide());
   }
   tap() { if (this.phase === 'intro' && this.t > .4) { this.timers = []; this.wide(); } }
-  wide() { if (this.phase !== 'intro') return; this.phase = 'wide'; noBanner(); this.e.receive(true); this.w.setCam([1.9, .6, 1.6], [EX, 1.1, EZ], 42); this.w.toCam([0, 1.6, .2], [EX, 1.02, EZ], 1.7, 36); this.after(1.5, () => { letterbox(false); hud.show(true); this.hudUp(); this.standoff(); }); }
+  wide() { if (this.phase !== 'intro') return; this.phase = 'wide'; noBanner(); this.stepIn = false; this.e.root.position.z = EZ; this.w.closeShadow(); this.w.keyLight(); this.w.setCam([1.9, .6, 1.6], [EX, 1.1, EZ], 42); this.w.toCam([0, 1.6, .2], [EX, 1.02, EZ], 1.7, 36); this.after(1.5, () => { letterbox(false); hud.show(true); this.hudUp(); this.standoff(); }); }
   hudUp() { const hp = (n, max, c = '') => Array.from({ length: max }, (_, i) => `<i class="hp ${c} ${i < n ? '' : 'off'}"></i>`).join(''); hud.left(hp(this.life, 3)); hud.right(`<small>${this.o.name}</small><div>${hp(this.hp, this.o.hp, 'foe')}</div>`); hud.bar(null); }
   standoff() { this.phase = 'wait'; this.typer = null; panel.hide(); keyboard.hint(null); this.gun.show(false); this.gun.aim(null); this.e.set('ready', 5); this.beat = 0; this.wait = R(1.5, 4); this.g.scale = 1; this.fake = this.o.feint && Math.random() < this.o.feint ? this.wait * .55 : 0; banner('……', '合図を待て', 'quiet', 0); this.w.toCam([0, 1.6, .2], [EX, 1.02, EZ], .4, 36); }
   draw() {
@@ -49,6 +53,8 @@ export class Duel extends Mode {
     play('draw'); play('bell'); banner('抜け！', '', 'draw', .7); flash('white'); panel.show(w, this.typer); keyboard.hint(this.typer.next); this.gun.show(true); this.gun.aim(this.e.chest()); this.w.toCam([0, 1.6, 0], [EX, 1.05, EZ], .18, 33, 'out'); this.g.ses.gap();
   }
   tick(dt) {
+    if (this.e.st === 'dead' && this.w.tw) this.w.tw.l1.lerp(this.e.chest(), 1 - Math.exp(-5 * dt));   // 倒れる体をカメラで追う
+    if (this.stepIn) this.e.root.position.z = Math.min(EZ, this.e.root.position.z + dt * .68);
     if (this.phase === 'wait') { this.wait -= dt; this.beat -= dt; if (this.beat <= 0) { play('heart'); this.beat = .95; } if (this.fake && this.wait < this.fake) { this.fake = 0; this.wait += .9; banner(one(['まだだ！', '抜くな！', 'ぬるい！']), '', 'fake', .8); play('tick'); } if (this.wait <= 0) this.draw(); }
     else if (this.phase === 'draw') { this.el += dt; const k = this.el / this.limit; panel.time(1 - k); this.e.set(k < .4 ? 'ready' : k < .74 ? 'hip' : 'aim', 8); if (k >= 1) this.shot(); }
   }
@@ -59,7 +65,7 @@ export class Duel extends Mode {
   win() {
     this.phase = 'hit'; panel.hide(); this.gun.fire(this.e.chest(), 1.3); this.hp--; this.best = Math.min(this.best, this.el); this.hudUp(); const tm = `${this.el.toFixed(2)}秒<br>最初の一打 ${this.react.toFixed(2)}秒`;
     if (this.hp > 0) { this.e.hit(one([-1, 1])); this.e.set('ready', 5); banner('命中', tm, 'good', 1.5); this.after(1.7, () => this.standoff()); return; }
-    this.phase = 'end'; letterbox(true); hud.show(false); music(null); this.g.scale = .22; this.e.die('back'); this.gun.show(false); this.w.setCam([-1.9, .7, EZ + 3.2], [EX, .95, EZ], 46); this.w.toCam([-2.3, 1.3, EZ + 3.4], [EX, .4, EZ - .8], 2.6, 48); this.g.later(1.5, () => { this.g.scale = 1; });
+    this.phase = 'end'; letterbox(true); hud.show(false); music(null); this.g.scale = .22; this.w.closeShadow(V(EX, .8, EZ - .3), 3.4); this.e.die(this.n % 2 ? 'knees' : 'back'); this.gun.show(false); this.w.setCam([-1.9, .7, EZ + 3.2], [EX, .95, EZ], 46); this.w.toCam([-2.3, 1.3, EZ + 3.4], [EX, .4, EZ - .8], 2.6, 48); this.g.later(1.5, () => { this.g.scale = 1; });
     this.after(.95, () => { play('fanfare'); banner('勝負あり', tm, 'good', 2.6); }); const first = save.duel[save.diff] <= this.n; this.money = Math.round(this.o.prize * this.D.pay * (first ? 1 : .35) + (this.life === 3 ? this.o.prize * .2 : 0));
     this.after(3.6, () => this.end({ clear: true, won: this.n, title: '捕らえた', sub: `${this.o.name} — 最速 ${this.best.toFixed(2)}秒` }));
   }
@@ -142,17 +148,17 @@ export class Defense extends Gallery {
   spawn(force = {}) {
     const lanes = LANES.filter(l => !this.foes.some(f => f.lane === l)), last = this.boss && this.left === 1; if (!lanes.length || (last && this.foes.length)) return; const n = this.wave, civil = force.civil ?? (n >= 2 && this.left > 1 && Math.random() < .13 && !this.foes.some(f => f.civil)), boss = last && !civil, lane = boss ? 0 : one(lanes);
     const w = this.word(boss ? ['long'] : civil || this.ev === 'rush' || Math.random() > (n - 1) * .13 ? ['short'] : ['medium'], boss ? 16 : 7); if (!w) return; const look = randomLook(civil ? 'civil' : 'bandit'); if (boss) look.scale = 1.2;
-    const z = R(...DEPTH[lane + 1]), x = lane * (1.4 - z) * Math.tan(23 * Math.PI / 180) * this.w.camera.aspect * .62, a = new Actor(this.w, look); this.actors.push(a); a.stay = 1.5; a.root.rotation.y = Math.atan2(-x, 1.4 - z); if (civil) { a.noGun = true; a.set('hands'); }
-    const ty = new FlickTyper(w.k), spk = Math.max(.5, 1.95 - .1 * n) * this.D.time, f = { a, w, typer: ty, lane, x, z, from: x + (lane || one([-1, 1])) * 3, civil, boss, hp: boss ? 3 : 1, el: 0, in: 0, limit: civil ? 5.5 : (ty.strokesLeft * spk + 4.2) * this.slow }; this.addFoe(f, civil ? 'civil' : boss ? 'boss' : 'foe', true); if (!civil) this.left--; this.move(f); if (!this.cur && !civil) this.pick(f); this.hudUp();
+    const z = R(...DEPTH[lane + 1]), x = lane * (1.4 - z) * Math.tan(23 * Math.PI / 180) * this.w.camera.aspect * .62, a = new Actor(this.w, look); this.actors.push(a); a.stay = 2.2; a.distant(); if (civil) { a.noGun = true; a.set('hands'); }
+    const ty = new FlickTyper(w.k), spk = Math.max(.5, 1.95 - .1 * n) * this.D.time, f = { a, w, typer: ty, lane, x, z, ry: Math.atan2(-x, 1.4 - z), from: x + (lane || one([-1, 1])) * 2.6, civil, boss, hp: boss ? 3 : 1, el: 0, in: 0, limit: civil ? 5.5 : (ty.strokesLeft * spk + 4.2) * this.slow }; this.addFoe(f, civil ? 'civil' : boss ? 'boss' : 'foe', true); if (!civil) this.left--; this.move(f); if (!this.cur && !civil) this.pick(f); this.hudUp();
   }
-  move(f) { const k = 1 - (1 - f.in) ** 3; f.a.root.position.set(f.from + (f.x - f.from) * k, 0, f.z); f.a.walk = 1 - f.in; f.label.place(this.w.project(f.a.headPos().add(V(0, .3, 0)).setX(f.x)), this.w.W); f.label.time(1 - f.el / f.limit); }
+  move(f) { const k = 1 - (1 - f.in) ** 2; f.a.root.position.set(f.from + (f.x - f.from) * k, 0, f.z); f.a.root.rotation.y = f.ry + Math.sign(f.x - f.from) * 1.1 * (1 - f.in); f.label.place(this.w.project(f.a.headPos().add(V(0, .3, 0)).setX(f.x)), this.w.W); f.label.time(1 - f.el / f.limit); }
   aimOf(f) { return f.a.chest(); }
   order(a, b) { return (a.limit - a.el) - (b.limit - b.el); }    // 撃ってくるのが近い順
   tick(dt) {
     if (this.eye > 0) { this.eye = Math.max(0, this.eye - this.g.raw); this.gauge = this.eye / this.eyeMax; if (!this.eye) this.eyeOff(); } hud.eye(this.gauge, this.gauge >= 1 && !this.eye, this.eye > 0); if (!this.live) return;
     this.cool -= dt; if (this.left > 0 && this.foes.length < this.max && this.cool <= 0) { this.spawn(); this.cool = Math.max(.5, 1.5 - this.wave * .1) * (this.ev === 'rush' ? .6 : 1); }
     for (const f of [...this.foes]) {
-      f.in = Math.min(1, f.in + dt / .6); f.el += dt; const q = f.el / f.limit; if (!f.civil) f.a.set(q < .25 ? 'ready' : q < .65 ? 'hip' : 'aim', 6); this.move(f); if (q < 1) continue;
+      f.in = Math.min(1, f.in + dt / .9); f.el += dt; const q = f.el / f.limit; if (!f.civil) f.a.set(q < .25 ? 'ready' : q < .65 ? 'hip' : 'aim', 6); this.move(f); if (q < 1) continue;
       if (f.civil) { pop(this.w.project(f.a.headPos()), '見逃した +$30', 'green'); this.money += 30; this.drop(f); f.a.root.visible = false; f.a.gone = true; this.w.dustPuff(f.a.root.position, 6); } else { f.a.shoot(this.w.camera.getWorldPosition(V())); f.el = f.limit * .45; this.shot(); if (!this.live) return; }
     }
     if (this.cur) this.gun.aim(this.aimOf(this.cur)); if (this.left <= 0 && !this.foes.some(f => !f.civil)) this.cleared();
@@ -170,7 +176,7 @@ export class Defense extends Gallery {
     const c = f.a.chest(); if (chain) { this.w.tracer(chain, c); play('ricochet'); } else this.gun.fire(c);
     if (f.civil) { f.a.die('back'); this.drop(f); this.money = Math.max(0, this.money - 200); this.g.ses.combo = 0; pop(this.w.project(c), '市民を撃った −$200', 'bad'); flash('hurt'); play('miss'); return; }
     if (--f.hp > 0) { f.a.hit(1); f.w = this.word(['medium'], 10); f.typer = new FlickTyper(f.w.k); f.label.w = f.w; f.el = 0; f.limit = (f.typer.strokesLeft * .8 * this.D.time + 3) * this.slow; this.pick(f); return; }
-    f.a.die('back'); this.kills++; const m = Math.round((12 + strokesOf(f.w.k) * 4) * (f.boss ? 8 : 1) * this.D.pay * this.pay * (this.ev === 'gold' ? 2 : 1) * (1 + Math.min(1, this.g.ses.combo / 60))); this.money += m; pop(this.w.project(c), `+$${m}`); this.drop(f);
+    f.a.die(one(['back', 'back', 'knees'])); this.kills++; const m = Math.round((12 + strokesOf(f.w.k) * 4) * (f.boss ? 8 : 1) * this.D.pay * this.pay * (this.ev === 'gold' ? 2 : 1) * (1 + Math.min(1, this.g.ses.combo / 60))); this.money += m; pop(this.w.project(c), `+$${m}`); this.drop(f);
     if (this.split && !chain && Math.random() < this.split) { const o = this.foes.find(q => !q.civil && !q.boss); if (o) this.hit(o, c); }
   }
   cleared() {

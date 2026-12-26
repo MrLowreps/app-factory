@@ -26,4 +26,6 @@
 
 - three.js: MIT
 - フォント Rye / Zilla Slab / Kaisei Tokumin: SIL Open Font License (`public/fonts/LICENSE-*`)
-- 3D モデル・音・曲: 自作
+- 町・銃・服の 3D モデル・音・曲: 自作
+- 人物の体: [Human Base Meshes](https://www.blender.org/download/demo-files/)（Blender Studio、CC0）をもとに作成
+- 小物の一部・材質・空の画像: [Poly Haven](https://polyhaven.com)（CC0）

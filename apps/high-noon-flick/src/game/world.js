@@ -3,81 +3,101 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { save } from './store.js';
+import { fetchModel } from './unpack.js';
+import { joinBody } from './actors.js';
+import { U, cloneMat, dress, dressAll, preload, tex } from './materials.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C = c => new THREE.Color(c), R = (a, b) => a + Math.random() * (b - a);
+/** 時刻ごとの光。sun=太陽の向き、sky=空の画像、k=空の明るさ、env=空からの光の強さ、fd=かすみ始める距離と濃くなる距離 */
 const TIMES = {
-  noon: { top: '#3f86bd', mid: '#9cc6d4', hor: '#f0dcae', sun: [.12, .8, .5], sunC: '#fff1d2', sunI: 3.3, hemi: ['#cfe4ee', '#b98a58', 1.25], fog: '#e6cfa0', fd: [45, 230], exp: 1.0, star: 0, dust: 0, win: 0 },
-  sunset: { top: '#3b3763', mid: '#d0623f', hor: '#ffc066', sun: [-.35, .22, -.9], sunC: '#ffae62', sunI: 3.4, hemi: ['#d98a72', '#7a4a38', 1.35], fog: '#e08a52', fd: [38, 210], exp: 1.02, star: .15, dust: 0, win: .9 },
-  night: { top: '#0a1226', mid: '#1c2e4d', hor: '#4a5f78', sun: [.4, .62, .3], sunC: '#a9c4ee', sunI: 1.5, hemi: ['#6a88b8', '#4a4048', 1.7], fog: '#22344c', fd: [28, 170], exp: 1.12, star: 1, dust: 0, win: 2.2 },
-  storm: { top: '#8a6a42', mid: '#b98d58', hor: '#d0a468', sun: [.2, .8, .4], sunC: '#ffdf9f', sunI: 1.5, hemi: ['#d8b27c', '#8c6238', 1.6], fog: '#c09659', fd: [8, 62], exp: .98, star: 0, dust: 1, win: .6 },
+  noon: { sky: 'noon', k: 1.0, tint: '#fff6e6', sun: [-.40, .80, .46], sunC: '#ffedcf', sunI: 5.0, hemi: ['#c8dcea', '#d09a64', .9], fog: '#d9c3a0', sunFog: '#3a2a14', fd: [30, 330], env: .9, win: 0, dustC: '#c79a66', exp: .94 },
+  sunset: { sky: 'sunset', k: 1.15, tint: '#fff0e0', sun: [-.36, .155, -.92], sunC: '#ffa865', sunI: 4.6, hemi: ['#b0a0c0', '#8a6450', 1.0], fog: '#b98a78', sunFog: '#d88a45', fd: [16, 260], env: 1.15, win: 1, dustC: '#b0825c', exp: .92 },
+  night: { sky: 'night', k: .10, tint: '#7ea6e8', sun: [.46, .56, .34], sunC: '#9dbdf5', sunI: 1.9, hemi: ['#5f80b8', '#2c2a34', .55], fog: '#152238', sunFog: '#101c30', fd: [14, 190], env: 2.6, win: 2.4, moon: 1, dustC: '#8a7a68', exp: 1.45 },
+  storm: { sky: null, k: 1, top: '#6e5030', mid: '#a87c48', hor: '#c89a5c', tint: '#ffffff', sun: [.42, .60, -.42], sunC: '#ffd08a', sunI: 1.7, hemi: ['#d0a468', '#7c5630', 1.1], fog: '#bd9660', sunFog: '#7a5a30', fd: [4, 62], env: 1.1, win: .8, dust: 1, dustC: '#b08a58', exp: 1.0 },
 };
-/** 画質の段階。pr=描画の細かさの上限、sh=影を何フレームごとに描き直すか */
-const LEVELS = [{ pr: 2, sh: 1 }, { pr: 1.5, sh: 2 }, { pr: 1.2, sh: 2 }, { pr: 1, sh: 3 }];
+const TEXTURES = ['wood', 'paint', 'rust', 'cliff', 'rock', 'sand', 'dirt', 'hessian', 'leather', 'linen', 'denim', 'face'].flatMap(n => [n + '_c', n + '_n']).concat('sky_noon', 'sky_sunset', 'sky_night');
+/** 画質の段階。pr=描画の細かさの上限、sh=影を何フレームごとに描き直すか、veg=草や小石を置くか */
+const LEVELS = [{ pr: 2, sh: 1, veg: true }, { pr: 1.5, sh: 2, veg: true }, { pr: 1.2, sh: 3, veg: false }, { pr: 1, sh: 3, veg: false }];
 export class World {
   constructor(canvas) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     Object.assign(this.renderer, { toneMapping: THREE.ACESFilmicToneMapping }); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(52, 1, .03, 600); this.scene.add(this.camera);
-    this.t = 0; this.shake = 0; this.cam = { pos: V(0, 2, 8), look: V(0, 1.5, -10), fov: 52 }; this.tw = null; this.models = {}; this.place = null; this.lift = 0; this.level = 1; this.frame = 0; this.slow = 0; this.canvas = canvas;
+    this.t = 0; this.shake = 0; this.cam = { pos: V(0, 2, 8), look: V(0, 1.5, -10), fov: 52 }; this.tw = null; this.models = {}; this.place = null; this.lift = 0; this.level = 1; this.frame = 0; this.slow = 0; this.canvas = canvas; this.plants = [];
     this.renderer.shadowMap.autoUpdate = false; this.renderer.info.autoReset = true; this.resize(); new ResizeObserver(() => { this.resize(); this.render(); /* 大きさを変えると絵が消えるので、すぐ描き直す */ }).observe(canvas.parentElement);
   }
   resize() {
     const p = this.canvas.parentElement, w = this.W = p.clientWidth || 1, h = this.H = p.clientHeight || 1, L = this.cfg = save.quality === 'high' ? LEVELS[0] : save.quality === 'low' ? LEVELS[3] : LEVELS[this.level];
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, L.pr)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.setLift(this.lift); if (this.sunL) this.sunL.castShadow = save.quality !== 'low';
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, L.pr)); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.setLift(this.lift); if (this.sunL) this.sunL.castShadow = save.quality !== 'low'; for (const o of this.plants) o.visible = L.veg;
   }
   /** 下に言葉の板が重なるぶん、絵の中心を上へずらす（ピクセル） */
   setLift(px) { this.lift = px; this.camera.setViewOffset(this.W, this.H, 0, px, this.W, this.H); }
   /** 画質「自動」：重い状態が続いたら1段ずつ軽くする */
   adapt(ms) { if (save.quality !== 'auto' || document.hidden) return; this.slow = ms > 24 ? this.slow + 1 : Math.max(0, this.slow - 2); if (this.slow > 60 && this.level < LEVELS.length - 1) { this.level++; this.slow = 0; this.resize(); } }
   async load(onP) {
-    const L = new GLTFLoader(), names = ['cowboy', 'fpgun', 'world']; let n = 0;
-    await Promise.all(names.map(async k => { this.models[k] = (await L.loadAsync(`models/${k}.glb`)).scene; onP(++n / names.length); }));
-    for (const k in this.models) this.models[k].traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
-    this.build();
+    const L = new GLTFLoader(), names = ['cowboy', 'fpgun', 'world', 'props'], all = names.length + TEXTURES.length; let n = 0; const tick = () => onP(++n / all);
+    await Promise.all([...names.map(async k => { this.models[k] = (await L.parseAsync(await fetchModel(`models/${k}.glbz`), '')).scene; tick(); }), ...preload(TEXTURES).map(p => p.then(tick))]);
+    for (const k in this.models) { this.models[k].traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; const m = o.material; if (m.alphaTest || m.transparent) { m.transparent = false; m.alphaTest = .4; m.alphaToCoverage = true; m.side = THREE.DoubleSide; } } }); dressAll(this.models[k]); }
+    joinBody(this.models.cowboy); this.build();
   }
   get(file, name) { const o = this.models[file].getObjectByName(name).clone(true); o.position.set(0, 0, 0); return o; }
-  prop(name, x, z, ry = 0, s = 1, parent = this.town, y = 0) { const o = this.get('world', name); o.position.set(x, y, z); o.rotation.y = ry; o.scale.multiplyScalar(s); parent.add(o); return o; }
+  prop(name, x, z, ry = 0, s = 1, parent = this.town, y = 0) { const o = this.get(this.models.world.getObjectByName(name) ? 'world' : 'props', name); o.position.set(x, y, z); o.rotation.y = ry; o.scale.multiplyScalar(s); parent.add(o); return o; }
+  /** 同じ小物をまとめて大量に置く。list=[[x, z, 大きさ, 向き, 高さ], …] */
+  scatter(name, list, parent) {
+    const src = this.models.props.getObjectByName(name); src.updateMatrixWorld(true); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    src.traverse(o => { if (!o.isMesh || o.geometry.index.count < 60) return; const im = this.im ||= new Map(); if (!im.has(o.material)) im.set(o.material, cloneMat(o.material));   /* ばらまく物は材質を分ける（1個ずつ置く物と混ぜると毎コマ準備がやり直しになる） */ const I = new THREE.InstancedMesh(o.geometry, im.get(o.material), list.length); list.forEach(([x, z, s, r, y = 0], i) => { m.compose(V(x, y, z), q.setFromEuler(e.set(0, r, 0)), V(s, s, s)); I.setMatrixAt(i, m); }); I.receiveShadow = true; I.frustumCulled = false; this.plants.push(I); parent.add(I); });
+  }
   build() {
     const s = this.scene; s.fog = new THREE.Fog('#e6cfa0', 40, 200);
-    this.skyU = { top: { value: C('#000') }, mid: { value: C('#000') }, hor: { value: C('#000') }, sun: { value: V(0, 1, 0) }, sunC: { value: C('#fff') }, star: { value: 0 }, dust: { value: 0 }, time: { value: 0 } };
+    this.skyU = { tS: { value: null }, useT: { value: 1 }, k: { value: 1 }, az: { value: 0 }, tint: { value: C('#fff') }, top: { value: C('#000') }, mid: { value: C('#000') }, hor: { value: C('#000') }, sun: { value: V(0, 1, 0) }, sunC: { value: C('#fff') }, moon: { value: 0 }, time: { value: 0 }, fogC: { value: C('#fff') }, disc: { value: 1 } };
+    for (const n of ['noon', 'sunset', 'night']) { const t = tex('sky_' + n); t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; }
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(500, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU,
       vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 d;uniform vec3 top,mid,hor,sun,sunC;uniform float star,dust,time;
-      float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-      float fb(vec2 p){return n(p)*.5+n(p*2.1+3.)*.27+n(p*4.3+7.)*.15+n(p*8.7)*.08;}
-      void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hor,mid,smoothstep(0.,.20,y));c=mix(c,top,smoothstep(.14,.75,y));
-      float s=max(dot(v,normalize(sun)),0.);c+=sunC*(smoothstep(.9988,.9994,s)*1.6+pow(s,60.)*.35+pow(s,7.)*.13)*(1.-dust*.7);
-      vec2 q=v.xz/(y+.16);float cl=smoothstep(.52,.80,fb(q*vec2(.8,1.9)+vec2(time*.006,0.)));c=mix(c,mix(hor,vec3(1.),.35)*(1.-star*.72),cl*.62*smoothstep(.02,.22,y));
-      vec2 g=floor(v.xz/(abs(v.y)+.35)*150.);float st=step(.9972,h(g))*h(g+3.);c+=st*star*(1.-cl)*smoothstep(.03,.3,y)*(.75+.25*sin(time*2.+h(g)*40.));
-      gl_FragColor=vec4(c,1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
+      fragmentShader: `varying vec3 d; uniform sampler2D tS; uniform vec3 tint, top, mid, hor, sun, sunC, fogC; uniform float useT, k, az, moon, time, disc;
+      float h(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      float fb(vec2 p){ return n(p)*.5+n(p*2.1+3.)*.27+n(p*4.3+7.)*.15+n(p*8.7)*.08; }
+      vec3 dec(vec3 c){ c = pow(c, vec3(2.2)); return c/max(vec3(.02), 1.-c); }
+      // 拡大しても角ばらないよう、なめらかに補間して読む
+      vec3 bic(vec2 uv){ vec2 s = vec2(2048.,512.), p = uv*s-.5, i = floor(p), f = p-i, a = f*f, b = a*f; vec2 w0 = (1.-f)*(1.-f)*(1.-f)/6., w1 = (4.-6.*a+3.*b)/6., w2 = (1.+3.*f+3.*a-3.*b)/6., w3 = b/6., g0 = w0+w1, g1 = w2+w3, h0 = (i-.5+w1/g0+.0)/s, h1 = (i+1.5+w3/g1)/s;
+        return (texture2D(tS,h0).rgb*g0.x + texture2D(tS,vec2(h1.x,h0.y)).rgb*g1.x)*g0.y + (texture2D(tS,vec2(h0.x,h1.y)).rgb*g0.x + texture2D(tS,h1).rgb*g1.x)*g1.y; }
+      void main(){ vec3 v = normalize(d); float y = max(v.y,0.); vec3 c; float cl = 0.;
+        if (useT > .5) { vec2 uv = vec2(.5 + (atan(v.x,v.z)-az)/6.28318, (degrees(asin(clamp(v.y,-1.,1.)))+6.)/96.); uv.y = max(uv.y, .068); c = dec(bic(uv))*k*tint; float l = dot(c,vec3(.33)); c *= 1. + (fb(uv*vec2(120.,60.))-.5)*.10*smoothstep(.2,.9,l); }
+        else { c = mix(hor,mid,smoothstep(0.,.2,y)); c = mix(c,top,smoothstep(.12,.8,y)); vec2 q = v.xz/(y+.2); c *= .72 + fb(q*vec2(1.2,2.6)+vec2(time*.05,0.))*.62; }
+        float s = max(dot(v,sun),0.); 
+        if (moon > .5) { vec2 g = v.xz/(abs(v.y)+.35)*170.; vec2 gi = floor(g); float r = h(gi); float st = smoothstep(.45,.05,length(fract(g)-.5-(vec2(h(gi+7.),h(gi+9.))-.5)*.5))*step(.984,r); c += st*pow(h(gi+3.),5.)*3.2*smoothstep(.02,.3,y)*(.7+.3*sin(time*3.+r*400.))*vec3(.85,.93,1.1);
+          float m = smoothstep(.99962,.99970,s); vec2 mu = (v.xz-sun.xz)*60.; c = mix(c, vec3(2.6,2.7,2.5)*(.62+.5*fb(mu*1.6)), m*disc); c += sunC*(pow(s,900.)*.32+pow(s,60.)*.06); }
+        else c += sunC*(smoothstep(.99985,.99993,s)*26.*disc + pow(s,1400.)*2.2*disc + pow(s,160.)*.42 + pow(s,14.)*.10);
+        c = mix(c, fogC + sunC*pow(s,8.)*.16, smoothstep(.13,.0,v.y)*.82); gl_FragColor = vec4(c,1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }` })); this.sky.renderOrder = -1; s.add(this.sky);
-    this.hemi = new THREE.HemisphereLight('#fff', '#a86', 1); s.add(this.hemi);
+    this.hemi = new THREE.HemisphereLight('#fff', '#a86', 1); s.add(this.hemi); this.keyL = new THREE.PointLight('#ffe0b8', 0, 12, 1.5); s.add(this.keyL);
     const L = this.sunL = new THREE.DirectionalLight('#fff', 3); L.castShadow = true; L.shadow.mapSize.set(1024, 1024); Object.assign(L.shadow.camera, { left: -13, right: 13, top: 15, bottom: -15, near: 1, far: 140 }); L.shadow.bias = -.0004; L.shadow.normalBias = .03; s.add(L, L.target);
     this.flashL = new THREE.PointLight('#ffb85a', 0, 14, 1.6); s.add(this.flashL);
     this.pm = new THREE.PMREMGenerator(this.renderer);
     this.town = new THREE.Group(); this.range = new THREE.Group(); s.add(this.town, this.range);
-    this.dyn = new THREE.Group(); s.add(this.dyn); this._ground(); this._town(); this._range(); this._fx();
+    this.dyn = new THREE.Group(); s.add(this.dyn); this._ground(); this._town(); this._range(); this._fx(); this._birds();
     // 遠景の岩山は全部の舞台で共通
     this.far = new THREE.Group(); s.add(this.far);
     [['mesa1', -95, -165, 27], ['mesa2', 55, -185, 21], ['mesa3', 130, -150, 34], ['mesa2', -165, -110, 26], ['mesa3', -20, -230, 40], ['mesa1', 175, -60, 30], ['mesa1', -190, -10, 30], ['mesa3', 90, 150, 40], ['mesa2', -90, 160, 26]].forEach(([n, x, z, k], i) => { const o = this.prop(n, x, z, i * 1.3, k, this.far, -1); o.traverse(q => { q.castShadow = false; }); });
-    this.bake(this.town, -20); this.bake(this.range, -20); this.bake(this.far, 1e9); this.setTime('noon'); this.show('town');
+    this.bake(this.town, -20, [this.fan, ...this.weeds]); this.bake(this.range, -20); this.bake(this.far, 1e9); this.setTime('noon'); this.show('town'); this.resize();
   }
-  /** 動かない物を材質ごとに1つにまとめ、描画の命令を減らす。zNear より奥の物は影を落とさない */
-  bake(group, zNear) {
-    group.updateMatrixWorld(true); const inv = group.matrixWorld.clone().invert(), sets = new Map(), used = [], p = V();
-    for (const top of group.children) { if (top.userData.moving) continue; const near = top.getWorldPosition(p).z > zNear ? 1 : 0;
-      top.traverse(o => { if (!o.isMesh || o.material.map) return; for (let q = o; q !== group; q = q.parent) if (/^(windmill_fan|bell)$/.test(q.name)) return; const k = o.material.uuid + near; if (!sets.has(k)) sets.set(k, { m: o.material, near, g: [] }); sets.get(k).g.push(o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld))); used.push(o); }); }
-    used.forEach(o => o.removeFromParent());
-    for (const { m, near, g } of sets.values()) { const o = new THREE.Mesh(mergeGeometries(g), m); o.receiveShadow = true; o.castShadow = !!near; group.add(o); g.forEach(q => q.dispose()); }
+  /** 動かない物を材質ごとに1つにまとめ、描画の命令を減らす。色だけが違う材質は、色を頂点に移して1つにする。zNear より奥の物は影を落とさない。keep は動かす物 */
+  bake(group, zNear, keep = []) {
+    group.updateMatrixWorld(true); const inv = group.matrixWorld.clone().invert(), r1 = v => Math.round(v * 6), own = m => m.dressArgs && !/^(Window|LampGlass)$/.test(m.name), kin = m => own(m) ? JSON.stringify(m.dressArgs) + r1(m.kind === 'plain' ? m.roughness : 0) + r1(m.metalness) + m.side + m.emissive.getHex() : m.uuid, sets = new Map(), used = [], p = V();
+    for (const top of group.children) { if (keep.includes(top)) continue; const near = top.getWorldPosition(p).z > zNear ? 1 : 0;
+      top.traverse(o => { if (!o.isMesh || o.isInstancedMesh) return; for (let q = o; q !== group; q = q.parent) if (keep.includes(q)) return; const g = o.geometry, at = ['position', 'normal', 'uv', 'color'].filter(k => g.attributes[k]), key = [kin(o.material), near, !!g.index, ...at.filter(k => k !== 'color' || !own(o.material)).map(k => k + g.attributes[k].array.constructor.name + g.attributes[k].itemSize)].join(); if (!sets.has(key)) sets.set(key, { m: o.material, near, g: [] }); const c = new THREE.BufferGeometry(); for (const k of at) c.setAttribute(k, g.attributes[k].clone()); if (own(o.material)) { const n = g.attributes.position.count, f = new Float32Array(n * 3), q = g.attributes.color, m = o.material.color; for (let i = 0; i < n; i++) { f[i * 3] = m.r * (q ? q.getX(i) : 1); f[i * 3 + 1] = m.g * (q ? q.getY(i) : 1); f[i * 3 + 2] = m.b * (q ? q.getZ(i) : 1); } c.setAttribute('color', new THREE.BufferAttribute(f, 3)); } if (g.index) c.setIndex(g.index.clone()); sets.get(key).g.push(c.applyMatrix4(inv.clone().multiply(o.matrixWorld))); used.push(o); }); }
+    used.forEach(o => o.removeFromParent()); for (const top of [...group.children]) if (!keep.includes(top)) { let live = false; top.traverse(o => { live ||= o.isMesh || o.isSprite || keep.includes(o); }); if (!live) top.removeFromParent(); }   // 中身がなくなった入れ物は、毎コマの位置の計算から外す
+    for (const { m, near, g } of sets.values()) { let mm = m; if (own(m)) { mm = cloneMat(m); mm.color.set('#fff'); mm.vertexColors = true; } const o = new THREE.Mesh(g.length > 1 ? mergeGeometries(g) : g[0], mm); o.receiveShadow = true; o.castShadow = !!near; group.add(o); if (g.length > 1) g.forEach(q => q.dispose()); }
   }
+  /** 起伏の高さ。舞台の中央は平ら */
+  height(x, z) { const d = Math.max(0, Math.hypot(x, z + 20) - 62); return Math.min(5, d * .035) * (Math.sin(x * .05) * Math.cos(z * .043) + .35 * Math.sin(x * .13 + z * .1)); }
   _ground() {
-    const cv = document.createElement('canvas'); cv.width = cv.height = 512; const g = cv.getContext('2d'); g.fillStyle = '#c99a62'; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 2600; i++) { const r = R(2, 26), x = R(0, 512), y = R(0, 512); g.fillStyle = Math.random() < .5 ? `rgba(228,184,124,${R(.02, .09)})` : `rgba(140,92,52,${R(.02, .08)})`; for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) { g.beginPath(); g.ellipse(x + dx, y + dy, r * 1.7, r * .7, 0, 0, 7); g.fill(); } }
-    for (let i = 0; i < 1500; i++) { g.fillStyle = Math.random() < .6 ? 'rgba(98,62,36,.4)' : 'rgba(246,216,168,.4)'; g.fillRect(R(0, 512), R(0, 512), R(1, 3), R(1, 2.4)); }
-    const t = this.gtex = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(80, 80); t.anisotropy = 4;
-    const geo = new THREE.PlaneGeometry(640, 640, 48, 48); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.max(0, Math.hypot(x, z + 20) - 62); p.setY(i, Math.min(5, d * .035) * (Math.sin(x * .05) * Math.cos(z * .043) + .35 * Math.sin(x * .13 + z * .1))); } geo.computeVertexNormals();
-    this.ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: t, roughness: 1 })); this.ground.receiveShadow = true; this.scene.add(this.ground);
+    const geo = new THREE.PlaneGeometry(720, 720, 56, 56); geo.rotateX(-Math.PI / 2); const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, this.height(p.getX(i), p.getZ(i))); geo.computeVertexNormals();
+    this.ground = new THREE.Mesh(geo, dress(new THREE.MeshStandardMaterial({ color: '#f3dcc0', roughness: 1, envMapIntensity: .8 }), 'ground', { c: 'sand', c2: 'dirt' })); this.ground.receiveShadow = true; this.scene.add(this.ground);
+  }
+  _birds() {   // 空を舞うハゲワシ
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, -.35, 0, 0, .4, -1.3, 0, .05, 0, 0, -.35, 1.3, 0, .05, 0, 0, .4, -1.3, 0, .05, 0, 0, .3, -2.1, 0, .35, 1.3, 0, .05, 2.1, 0, .35, 0, 0, .3]), 3)); g.computeVertexNormals();
+    const m = new THREE.MeshBasicMaterial({ color: '#1a1410', side: THREE.DoubleSide }); this.birds = [0, 1, 2, 3].map(i => { const b = new THREE.Mesh(g, m); b.userData = { r: 16 + i * 7, h: 34 + i * 4, s: .13 + i * .02, p: i * 1.9 }; b.scale.setScalar(1.1); this.scene.add(b); return b; });
   }
   sign(b, name, text, bg = '#3b2416', fg = '#f0ddb0') {
     const e = b.getObjectByName('sign_' + name); if (!e) return; const w = e.scale.x, cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.round(1024 * .9 / w); const g = cv.getContext('2d'), H = cv.height;
@@ -90,19 +110,37 @@ export class World {
     put('saloon', 'SALOON', -8.5, -8, H, '#5a1f16'); put('store', 'GENERAL STORE', -8.5, -18, H, '#23413c'); put('bank', 'BANK', -8.5, -27, H); put('barn', 'LIVERY', -8.5, -36.5, H);
     put('sheriff', 'SHERIFF', 8.5, -4, -H, '#4a2f14', '#f5cf6a'); put('hotel', 'HOTEL', 8.5, -13, -H, '#3b2416'); put('gunsmith', 'GUNS', 8.5, -22, -H);
     const ch = P('church', 1.5, -50, 0); this.bell = ch.getObjectByName('bell'); P('watertower', 13, -31); const wm = P('windmill', -17, -50, .5, 1.25); this.fan = wm.getObjectByName('windmill_fan');
-    // 手前側（カメラの後ろ・横）
-    P('barrel', -5.4, -3.4); P('barrel', -5.2, -4.2, 1); P('crate', 5.4, -7.8, .3); P('barrel', 5.3, -.6);
-    for (const [n, x, z, r = 0] of [['barrel', -2.7, -10], ['barrel', -3.4, -10.2], ['crate', 3.1, -12, .3], ['crate', 3.9, -12.3, .1], ['barrel', 4.8, -21], ['barrel', 4.1, -21.3], ['hitch', -5.4, -14, H], ['hitch', 5.4, -17.6, H], ['lamp', -5.7, -13.2, H], ['lamp', 5.7, -8.6, -H], ['lamp', 5.7, -26, -H], ['lamp', -5.7, -31.6, H]]) P(n, x, z, r);
-    P('wagon', -4.4, -23, .5); P('rock2', 8, -39, 0, 1.4); P('cactus1', 12, -42, .4, 1.2); P('cactus1', -14, -46, 2, 1.1); P('cactus2', 9.5, -35, .3, 1.2); P('deadtree', 9, -56, 0, 1.6); P('deadtree', -8, -58, 2, 1.3); P('rock1', -12, -52, 1, 2);
-    for (let i = 0; i < 16; i++) { const a = R(-1.4, 1.4), d = R(64, 130); P(Math.random() < .6 ? 'cactus1' : 'rock' + (1 + (i % 3)), Math.sin(a) * d, -Math.cos(a) * d - 10, R(0, 6), R(1, 2)); }
-    for (const o of this.town.children) o.updateMatrixWorld(true);
-    this.weeds = [0, 1].map(i => { const o = P('tumbleweed', -20 - i * 16, -13 - i * 9, 0, 1.15); o.userData = { moving: true, v: 2.6 + i * .8, z: -13 - i * 9, t: i * 3 }; return o; });
+    this.dress_town(P);
+    for (const [n, x, z, r = 0] of [['pbarrel', -2.7, -10], ['pbarrel', -3.4, -10.3, 2], ['crate', 3.1, -12, .3], ['crate', 3.9, -12.3, .1], ['pbarrel', 4.8, -21], ['pbarrel', 4.0, -21.3, 1], ['hitch', -5.4, -14, H], ['hitch', 5.4, -17.6, H], ['lamp', -5.7, -13.2, H], ['lamp', 5.7, -8.6, -H], ['lamp', 5.7, -26, -H], ['lamp', -5.7, -31.6, H]]) P(n, x, z, r);
+    P('wagon', -4.4, -23, .5); P('rock2', 8, -39, 0, 1.4); P('cactus1', 12, -42, .4, 1.2); P('cactus3', -14, -46, 2, 1.0); P('cactus2', 9.5, -35, .3, 1.2); P('deadtree', 9, -56, 0, 1.6); P('deadtree', -8, -58, 2, 1.3); P('rock1', -12, -52, 1, 2);
+    for (let i = 0; i < 14; i++) { const a = R(-1.0, 1.0), d = R(64, 130); P(Math.random() < .6 ? 'cactusF' : 'rock' + (1 + (i % 3)), Math.sin(a) * d, -Math.cos(a) * d - 10, R(0, 6), R(1, 2)); }
+    this.weeds = [0, 1].map(i => { const o = P('tumbleweed', -20 - i * 16, -13 - i * 9, 0, 1.15); o.userData = { v: 2.6 + i * .8, z: -13 - i * 9, t: i * 3 }; return o; });
+  }
+  /** 町の細かい置き物。ポーチの床の高さは .26 */
+  dress_town(P) {
+    P('pbarrel', -5.4, -3.4, .4, 1.05); P('pbarrel', -5.15, -4.3, 2, 1.05); P('bucket', -4.7, -3.7, .6); P('crate', 5.4, -7.8, .3); P('pbarrel', 5.35, -.6, 1, 1.05); P('pcrateA', 5.2, 0.5, 1.4, 1.3); P('pcrateA', 5.3, .45, 1.1, 1.1, this.town, .46);
+    P('rocking', -7.3, -10.6, 1.1, 1, this.town, .26); P('rocking', 7.3, -15.6, -1.3, 1, this.town, .26); P('pcrateA', 7.3, -20.4, 1.5, 1.2, this.town, .26); P('pcrateA', -7.4, -19.4, 1.6, 1.3, this.town, .26); P('pbarrel', -7.4, -16.6, 1, .95, this.town, .26); P('boulderA', 9.6, -45, 1, 1.6, this.town, -.1); P('boulderB', -10.5, -48, 2, 2, this.town, -.05);
+    this.glow = []; const gt = new THREE.CanvasTexture(Object.assign(document.createElement('canvas'), { width: 128, height: 128 })); { const x = gt.image.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,190,100,1)'); g.addColorStop(.2, 'rgba(255,150,60,.42)'); g.addColorStop(1, 'rgba(255,120,30,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
+    const gm = this.glowM = new THREE.SpriteMaterial({ map: gt, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }), glow = (x, y, z, s) => { const g = new THREE.Sprite(gm); g.position.set(x, y, z); g.scale.setScalar(s); this.town.add(g); this.glow.push(g); };
+    for (const [x, y, z] of [[-6.4, 2.62, -8], [-6.4, 2.62, -18], [6.4, 2.62, -13], [6.4, 2.62, -22], [-6.4, 2.62, -27]]) { P('lantern', x, z, 1.57, 1.35, this.town, y); glow(x, y + .14, z, 2.2); } for (const [x, z] of [[-5.1, -13.2], [5.1, -8.6], [5.1, -26], [-5.1, -31.6]]) glow(x, 2.45, z, 2.8);
+    const side = () => (Math.random() < .5 ? -1 : 1), edge = (n, s0, s1) => Array.from({ length: n }, () => [side() * R(4.6, 6.1), R(-38, 1), R(s0, s1), R(0, 6)]); this.scatter('grassB', edge(46, .6, 1.5), this.town); this.scatter('grassA', edge(34, .8, 1.8), this.town); this.scatter('shrubD', edge(14, .7, 1.5), this.town);
+    this.wild(this.town, -.9, .9, 38, 120, .4); this.pebbles(this.town, 200, -5, 5, -30, 1);
+  }
+  /** 荒野の草木をばらまく（正面の扇形の範囲） */
+  wild(parent, a0, a1, d0, d1, k) {
+    const mk = (n, s0, s1) => Array.from({ length: Math.round(n * k) }, () => { const a = R(a0, a1), d = d0 + (d1 - d0) * Math.random() ** 1.5, x = Math.sin(a) * d, z = -Math.cos(a) * d - 8; return [x, z, R(s0, s1), R(0, 6), this.height(x, z) - .04]; }).filter(([x, z]) => !(Math.abs(x) < 11 && z > -48 && parent === this.town));
+    this.scatter('shrubA', mk(40, .5, 1.1), parent); this.scatter('bush', mk(64, .8, 2.0), parent); this.scatter('grassB', mk(130, 1.4, 3.2), parent); this.scatter('stoneB', mk(50, .5, 2.4), parent);
+  }
+  pebbles(parent, n, x0, x1, z0, z1) {
+    const g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + .28 * Math.sin(p.getX(i) * 5 + 1) * Math.cos(p.getY(i) * 4) * Math.sin(p.getZ(i) * 6); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * .62, p.getZ(i) * k * .85); } g.computeVertexNormals();
+    const I = new THREE.InstancedMesh(g, dress(new THREE.MeshStandardMaterial({ color: '#b98d64', roughness: 1 }), 'rock', { c: 'rock', c2: 'rock', s: 2.2, b: .6, st: 3 }), n), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); for (let i = 0; i < n; i++) { const s = .012 + .07 * Math.random() ** 4; m.compose(V(R(x0, x1), s * .2, R(z0, z1)), q.setFromEuler(e.set(0, R(0, 6), 0)), V(s, s, s)); I.setMatrixAt(i, m); } I.receiveShadow = true; I.frustumCulled = false; this.plants.push(I); parent.add(I);
   }
   _range() {
     const P = (n, x, z, r = 0, s = 1, y = 0) => this.prop(n, x, z, r, s, this.range, y);
-    P('fence', 0, -8); P('fence', -8.3, -9.5, .32); P('fence', 8.3, -9.5, -.32); P('barrel', -5.1, -6.8); P('barrel', 5.2, -7); P('crate', -5.9, -7.6, .3); P('wagon', 9.5, -15, -.8); P('target', -4.2, -13, .15, 1.25); P('target', 0, -15, 0, 1.25); P('target', 4.4, -13, -.15, 1.25);
-    P('windmill', -19, -32, .4, 1.3); P('barn', 20, -36, -.6); P('watertower', -27, -42); P('cactus1', -10, -18, 0, 1.3); P('cactus1', 14, -24, 2, 1.5); P('cactus2', 7.5, -12, 1, 1.3); P('cactus2', -8, -13, 0, 1.2); P('rock1', -13, -14, 0, 1.8); P('rock3', 3, -26, 0, 2.4); P('deadtree', -6, -27, 0, 1.6);
-    for (let i = 0; i < 14; i++) { const a = R(-1.3, 1.3), d = R(45, 120); P(['cactus1', 'cactus1', 'rock1', 'rock2', 'deadtree'][i % 5], Math.sin(a) * d, -Math.cos(a) * d, R(0, 6), R(1, 2.2)); }
+    P('fence', 0, -8); P('fence', -8.3, -9.5, .32); P('fence', 8.3, -9.5, -.32); P('pbarrel', -5.1, -6.8, 0, 1.05); P('pbarrel', 5.2, -7, 1, 1.05); P('crate', -5.9, -7.6, .3); P('pcrateA', 5.1, -6.1, .4, 1.4); P('boulderB', 6.4, -10.5, 2, 1.4, -.05); P('log', 2.4, -18, .4); P('stump', -3.2, -17.5); P('wagon', 9.5, -15, -.8); P('target', -4.2, -13, .15, 1.25); P('target', 0, -15, 0, 1.25); P('target', 4.4, -13, -.15, 1.25);
+    this.wild(this.range, -.8, .8, 14, 100, .5); this.pebbles(this.range, 160, -5, 5, -14, 0);
+    P('windmill', -19, -32, .4, 1.3); P('barn', 20, -36, -.6); P('watertower', -27, -42); P('cactus1', -10, -18, 0, 1.3); P('cactus3', 14, -24, 2, 1.15); P('cactus2', 7.5, -12, 1, 1.3); P('cactus2', -8, -13, 0, 1.2); P('rock1', -13, -14, 0, 1.8); P('rock3', 3, -26, 0, 2.4); P('deadtree', -6, -27, 0, 1.6);
+    for (let i = 0; i < 14; i++) { const a = R(-1.3, 1.3), d = R(45, 120); P(['cactusF', 'cactusF', 'rock1', 'rock2', 'deadtree'][i % 5], Math.sin(a) * d, -Math.cos(a) * d, R(0, 6), R(1, 2.2)); }
   }
   _fx() {
     const N = this.pN = 320; this.pi = 0; this.parts = Array.from({ length: N }, () => ({ life: 0 })); const g = this.pg = new THREE.BufferGeometry(); for (const [n, k] of [['position', 3], ['col', 4], ['size', 1]]) { const a = new THREE.BufferAttribute(new Float32Array(N * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); }
@@ -114,13 +152,20 @@ export class World {
     this.flashT = new THREE.CanvasTexture(cv); this.flashes = Array.from({ length: 5 }, () => { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.flashT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); f.visible = false; this.scene.add(f); return f; });
   }
   setTime(name) {
-    const p = TIMES[name]; this.time = name; const u = this.skyU; u.top.value.set(p.top); u.mid.value.set(p.mid); u.hor.value.set(p.hor); u.sun.value.set(...p.sun); u.sunC.value.set(p.sunC); u.star.value = p.star; u.dust.value = p.dust;
-    this.sunDir = V(...p.sun).normalize(); const sd = this.sunDir.clone(); if (sd.y < .3) { sd.y = .34; sd.normalize(); } this.lightDir = sd; this.sunL.color.set(p.sunC); this.sunL.intensity = p.sunI; this.hemi.color.set(p.hemi[0]); this.hemi.groundColor.set(p.hemi[1]); this.hemi.intensity = p.hemi[2];
-    this.scene.fog.color.set(p.fog); this.scene.fog.near = p.fd[0]; this.scene.fog.far = p.fd[1]; this.renderer.toneMappingExposure = p.exp; this.dust = p.dust;
-    const es = new THREE.Scene(); const sk = this.sky.clone(); es.add(sk); const gd = new THREE.Mesh(new THREE.CircleGeometry(400, 20), new THREE.MeshBasicMaterial({ color: p.hemi[1] })); gd.rotation.x = -Math.PI / 2; gd.position.y = -5; es.add(gd); this.envRT?.dispose(); this.envRT = this.pm.fromScene(es, .03, 1, 900); this.scene.environment = this.envRT.texture; this.scene.environmentIntensity = name === 'night' ? .5 : .32;
-    this.models.world.traverse(o => { if (o.isMesh && o.material.name === 'Window') { o.material.emissive.set('#ff9a3a'); o.material.emissiveIntensity = p.win * .55; } });
+    const p = TIMES[name], u = this.skyU; this.time = name; this.dust = p.dust || 0; this.sunDir = V(...p.sun).normalize(); const sd = this.lightDir = this.sunDir.clone(); if (sd.y < .3) { sd.y = .3; sd.normalize(); }
+    u.useT.value = p.sky ? 1 : 0; if (p.sky) u.tS.value = tex('sky_' + p.sky); u.k.value = p.k; u.az.value = Math.atan2(this.sunDir.x, this.sunDir.z); u.tint.value.set(p.tint); for (const k of ['top', 'mid', 'hor']) if (p[k]) u[k].value.set(p[k]); u.sun.value.copy(this.sunDir); u.sunC.value.set(p.sunC); u.moon.value = p.moon || 0; u.fogC.value.set(p.fog);
+    this.sunL.color.set(p.sunC); this.sunL.intensity = p.sunI; this.hemi.color.set(p.hemi[0]); this.hemi.groundColor.set(p.hemi[1]); this.hemi.intensity = p.hemi[2]; this.renderer.toneMappingExposure = p.exp; this.lampI = p.win * 7;
+    const f = this.scene.fog; f.color.set(p.fog); [f.near, f.far] = p.fd; U.uSunDir.value.copy(this.sunDir); U.uSunFog.value.set(p.sunFog); U.uDust.value.set(p.dustC); U.uFogH.value = p.dust ? .004 : .016; U.uWind.value = p.dust ? 3 : 1;
+    const es = new THREE.Scene(), sk = this.sky.clone(); sk.position.set(0, 0, 0); es.add(sk); const gd = new THREE.Mesh(new THREE.CircleGeometry(400, 20), new THREE.MeshBasicMaterial({ color: C(p.hemi[1]).multiplyScalar(name === 'night' ? .12 : .8) })); gd.rotation.x = -Math.PI / 2; gd.position.y = -6; es.add(gd); u.disc.value = 0; this.envRT?.dispose(); this.envRT = this.pm.fromScene(es, .02, 1, 900); u.disc.value = 1; this.scene.environment = this.envRT.texture; this.scene.environmentIntensity = p.env;
+    for (const k of ['world', 'props']) this.models[k].traverse(o => { if (!o.isMesh) return; const m = o.material; if (m.name === 'Window') { m.emissive.set('#ff9a3a'); m.emissiveIntensity = p.win * .5; } if (m.name === 'LampGlass') { m.emissive.set('#ffb050'); m.emissiveIntensity = .6 + p.win * 3; } }); this.glowM.opacity = .2 + p.win * .2; for (const g of this.glow) g.visible = p.win > 0; for (const b of this.birds) b.visible = !p.dust && !p.moon;
   }
-  show(place) { this.place = place; for (const k of ['town', 'range']) this[k].visible = k === place; const c = { town: [0, -10], range: [0, -9] }[place]; this.sunL.target.position.set(c[0], 0, c[1]); this.sunL.position.copy(this.sunL.target.position).addScaledVector(this.lightDir, 60); this.clearFx(); }
+  /** 材質の準備を先に済ませる（遊んでいる途中の引っかかりをなくす） */
+  async warm() { await Promise.race([this.renderer.compileAsync(this.scene, this.camera), new Promise(ok => setTimeout(ok, 20000))]); }
+  show(place) { this.place = place; for (const k of ['town', 'range']) this[k].visible = k === place; U.uTown.value = place === 'town' ? 1 : 0; this.closeShadow(); this.keyLight(); this.clearFx(); }
+  /** 寄りの場面では、影を狭い範囲に集めて細かくする。引数なしで元に戻す */
+  closeShadow(p = null, r = 2.6) { const L = this.sunL, c = L.shadow.camera; L.target.position.copy(p || V(0, 0, this.place === 'town' ? -10 : -9)); L.position.copy(L.target.position).addScaledVector(this.lightDir, 60); Object.assign(c, p ? { left: -r, right: r, top: r, bottom: -r } : { left: -13, right: 13, top: 15, bottom: -15 }); c.updateProjectionMatrix(); L.shadow.normalBias = p ? .008 : .03; this.renderer.shadowMap.needsUpdate = true; }
+  /** 寄りの場面で顔や手元を照らす補助の光。引数なしなら、町の街灯として使う（灯りの数を増やさないため兼用） */
+  keyLight(p = null, k = 1) { const l = this.keyL; if (p) { l.position.copy(p); l.color.set(this.time === 'night' ? '#ffc890' : '#ffe0b8'); l.intensity = k * { noon: 1.2, sunset: 4.2, night: 1.5, storm: 4.5 }[this.time]; } else { l.position.set(-4.6, 2.5, -9.5); l.color.set('#ffb050'); l.intensity = this.place === 'town' ? this.lampI : 0; } }
   clearFx() { this.parts.forEach(p => { p.life = 0; }); this.shards.forEach(p => { p.life = 0; }); }
   // ---- カメラ ----
   setCam(pos, look, fov = 52) { this.tw = null; this.cam.pos.set(...pos); this.cam.look.set(...look); this.cam.fov = fov; }
@@ -135,7 +180,7 @@ export class World {
   flash(p, s = .6, color = '#ffffff') { const f = this.flashes.find(q => !q.visible) || this.flashes[0]; f.position.copy(p); f.scale.setScalar(s); f.material.rotation = R(0, 6); f.material.color.set(color); f.material.opacity = 1; f.visible = true; f.userData.t = .07; this.flashL.position.copy(p); this.flashL.color.set('#ffb85a'); this.flashL.intensity = 26; }
   tracer(a, b, color = '#ffe2a0') { const t = this.tracers.find(q => !q.visible) || this.tracers[0]; t.position.copy(a).lerp(b, .5); t.lookAt(b); t.scale.set(.012, .012, a.distanceTo(b)); t.material.opacity = .85; t.material.color.set(color); t.visible = true; }
   update(dt, raw) {
-    this.t += dt; const t = this.t; this.skyU.time.value = t; this.fan.rotation.z += dt * (this.dust ? 5 : 1.3);
+    this.t += dt; const t = this.t; this.skyU.time.value = t; U.uTime.value = t % 1000; for (const b of this.birds) { const u = b.userData, a = u.p + t * u.s; b.position.set(Math.cos(a) * u.r - 10, u.h + Math.sin(t * .3 + u.p) * 2, Math.sin(a) * u.r - 75); b.rotation.set(0, -a, .28); } this.fan.rotation.z += dt * (this.dust ? 5 : 1.3);
     if (this.tw) { const w = this.tw; w.t = Math.min(1, w.t + raw / w.dur); const k = w.ease === 'out' ? 1 - (1 - w.t) ** 3 : w.t * w.t * (3 - 2 * w.t); this.cam.pos.lerpVectors(w.p0, w.p1, k); this.cam.look.lerpVectors(w.l0, w.l1, k); this.cam.fov = w.f0 + (w.f1 - w.f0) * k; if (w.t >= 1) this.tw = null; }
     const cam = this.camera, s = this.shake; this.shake = Math.max(0, s - raw * 2.4 * Math.max(.3, s)); 
     cam.position.copy(this.cam.pos); cam.position.x += Math.sin(t * .7) * .012 + R(-1, 1) * s * .06; cam.position.y += Math.sin(t * 1.4) * .008 + R(-1, 1) * s * .06; cam.lookAt(this.cam.look); cam.rotateZ(R(-1, 1) * s * .012); if (Math.abs(cam.fov - this.cam.fov) > .01) { cam.fov = this.cam.fov; cam.updateProjectionMatrix(); } this.sky.position.copy(cam.position);
