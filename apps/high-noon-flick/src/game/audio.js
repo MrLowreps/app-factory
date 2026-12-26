@@ -30,6 +30,8 @@ function tone(t, type, f0, f1, dur, peak, wet = 0, out = sfx, a = .002) {
 }
 const S = {
   shot(p = 1) { const t = ctx.currentTime; noise(t, .05, 'highpass', 2500, 900, .9); noise(t, .34, 'lowpass', 5200 * p, 180, 1.1, .6, .8); tone(t, 'sine', 170 * p, 38, .24, 1); tone(t, 'square', 90 * p, 40, .07, .25); },
+  step(v = 1) { const t = ctx.currentTime; tone(t, 'sine', 105, 48, .09, .5 * v); noise(t, .07, 'lowpass', 900, 260, .32 * v); noise(t + .03, .12, 'bandpass', 2600, 1700, .07 * v, .8); for (let i = 0; i < 4; i++) tone(t + .05 + i * .028 + Math.random() * .01, 'sine', 4300 + Math.random() * 1900, 4200 + Math.random() * 1500, .16, .030 * v, .5); },
+  thud(v = 1) { const t = ctx.currentTime; tone(t, 'sine', 88, 34, .20, .8 * v); noise(t, .10, 'lowpass', 520, 140, .55 * v); noise(t + .03, .26, 'bandpass', 1500, 700, .10 * v, .7); },
   enemyShot() { const t = ctx.currentTime; noise(t, .28, 'lowpass', 2600, 160, .8, .6, 1.1); tone(t, 'sine', 130, 40, .2, .6); },
   hurt() { const t = ctx.currentTime; tone(t, 'sine', 95, 32, .5, .9); noise(t, .2, 'lowpass', 700, 90, .7); },
   ricochet() { const t = ctx.currentTime + .03; tone(t, 'sine', 2600 + Math.random() * 900, 700, .45, .11, .8); tone(t, 'triangle', 3900, 1100, .3, .04, .6); },

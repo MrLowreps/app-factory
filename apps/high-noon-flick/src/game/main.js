@@ -26,7 +26,7 @@ class Game {
     if (!document.createElement('canvas').getContext('webgl2')) { fail('このブラウザでは3D表示（WebGL2）が使えません。Safari か Chrome を新しくしてから開いてください。'); return; }
     await Promise.all(['40px Rye', '800 40px "Kaisei Tokumin"', '700 20px "Zilla Slab"'].map(f => document.fonts.load(f, 'A早撃ち').catch(() => {})));
     this.world = new World($('#game')); try { await this.world.load(k => { $('#load i').style.transform = `scaleX(${k})`; }); } catch (e) { console.error(e); fail('モデルを読み込めませんでした。PCの黒い窓が開いているか確かめて、もう一度開いてください。'); return; }
-    this.gun = new FPGun(this.world); this.portraits(); setVolume(save.sfx, save.mus); screen.init(); keyboard.init(s => { if (this.state === 'pad') this.padStroke(s); if (this.state === 'play' && !this.mode.over) this.mode.stroke(s); }); this.listen(); $('#load').remove(); this.menu();
+    this.gun = new FPGun(this.world); await this.warm(); this.portraits(); setVolume(save.sfx, save.mus); screen.init(); keyboard.init(s => { if (this.state === 'pad') this.padStroke(s); if (this.state === 'play' && !this.mode.over) this.mode.stroke(s); }); this.listen(); $('#load').remove(); this.menu();
     let last = performance.now(); const loop = now => { const ms = Math.max(0, now - last), raw = Math.min(.05, ms / 1000);   /* 最初のコマの now は last より前のことがある */ last = now; this.frames++; this.step(raw); this.world.render(); if (this.state === 'play') this.world.adapt(ms); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
     document.fonts.load('800 32px "Kaisei Tokumin"', Object.values(WORDS).flat().map(w => w.t + w.k).join('') + OUTLAWS.map(o => o.name + o.say).join('')).catch(() => {});   // 決闘の最中に字体が切り替わらないよう先に読む
   }
@@ -44,9 +44,18 @@ class Game {
   choose(list, f) { this.state = 'choose'; keyboard.input.cancelAll(); screen.open(`<div class="box"><h2>次の波に備える</h2><div class="list">${list.map((p, i) => `<button data-go="${i}"><b>${p.name}</b><span>${p.d}</span></button>`).join('')}</div></div>`, 'overlay', i => { screen.close(); this.state = 'play'; f(list[i]); }); }
   /** 実時間で s 秒後（スローの間も同じ速さで進む。一時停止中は止まる） */
   later(s, f) { this.waits.push({ at: this.clock + s, f }); }
+  /** 初めて出す物で引っかからないよう、読み込み中に材質の準備をし、人物・瓶・缶・破片を一度描いておく */
+  async warm() {
+    const w = this.world, a = new Actor(w, { acc: [] }), extra = ['bottle_brown', 'bottle_green', 'bottle_gold', 'can'].map(n => w.get('world', n)); a.root.traverse(o => { o.visible = true; }); a.root.position.set(0, 0, -6); w.dyn.add(...extra); w.range.visible = true; extra.forEach((o, i) => o.position.set(i - 1.5, 1, -5)); w.sm.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, 1, -6)); w.setCam([0, 1.6, .2], [0, 1, -7], 60); w.update(0, 0); this.gun.o.visible = true;
+    await w.warm(); w.render(); a.remove(); w.dyn.clear(); w.show('town'); w.flash(new THREE.Vector3(0, 1, -5)); w.tracer(new THREE.Vector3(0, 1, -3), new THREE.Vector3(0, 1, -5)); w.update(.016, .016); w.render();
+  }
+  /** 手配書の写真：町の中で本人を撮る。まだ倒していない相手は影だけにする */
   portraits() {
-    const w = this.world, r = w.renderer, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, 5 / 6, .1, 20); w.setTime('noon'); sc.environment = w.scene.environment; sc.environmentIntensity = .4; sc.background = new THREE.Color('#cdb182'); sc.add(new THREE.HemisphereLight('#fff4dc', '#9a7048', 1.5)); const l = new THREE.DirectionalLight('#fff', 3.2); l.position.set(-3, 4, 5); sc.add(l); r.setPixelRatio(1); r.setSize(300, 360, false);
-    const shade = new THREE.MeshBasicMaterial({ color: '#2a1a10' }); this.pics = OUTLAWS.map(o => { const a = new Actor(w, o.look); a.root.removeFromParent(); sc.add(a.root); a.root.rotation.y = .22; a.update(.01); const y = 1.62 * (o.look.scale || 1); cam.position.set(0, y, 2.9); cam.lookAt(0, y, 0); const snap = m => { sc.overrideMaterial = m; r.render(sc, cam); return r.domElement.toDataURL('image/jpeg', .85); }, u = [snap(null), snap(shade)]; a.remove(); return u; }); w.resize();
+    const w = this.world, r = w.renderer, c = w.camera, shade = new THREE.MeshBasicMaterial({ color: '#2a1a10', fog: false }); this.gun.o.visible = false; w.setTime('noon'); w.show('town'); w.setLift(0); c.clearViewOffset(); r.setPixelRatio(1); r.setSize(300, 360, false); c.aspect = 5 / 6; c.fov = 18; c.updateProjectionMatrix();
+    this.pics = OUTLAWS.map((o, i) => {
+      const a = new Actor(w, o.look), k = o.look.scale || 1, y = 1.655 * k; a.root.position.set(1.2, 0, -12); a.root.rotation.y = [.25, -.2, .3, -.32, .12, -.18, .36, 0][i]; for (let j = 0; j < 20; j++) a.update(.02); a.bl = 3; a.update(.001); c.position.set(1.0, y + .03, -12 + 2.75 * k); c.lookAt(1.2, y, -12); c.updateMatrixWorld(); w.sky.position.copy(c.position); w.closeShadow(a.root.position.clone().setY(1.4), 1.2); w.keyLight(new THREE.Vector3(.3, 2, -10.2), 1.6); r.toneMappingExposure = .82;
+      const snap = () => { w.renderer.shadowMap.needsUpdate = true; r.render(w.scene, c); return r.domElement.toDataURL('image/jpeg', .85); }, u = snap(); a.m.traverse(q => { if (q.isMesh) q.material = shade; }); const v = snap(); a.remove(); return [u, v];
+    }); w.keyLight(); w.resize();
   }
   buzz(ms) { if (save.vib) navigator.vibrate?.(ms); }           // iPhone は対応していないので何も起こらない
   cycle(k, table) { const ks = Object.keys(table), i = ks.indexOf(String(save[k])); const v = ks[(i + 1) % ks.length]; save[k] = v === 'true' ? true : v === 'false' ? false : isNaN(v) ? v : +v; persist(); }
