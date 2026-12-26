@@ -1,11 +1,13 @@
 // 設定と成績の保存（この端末のブラウザの中だけ）
 const KEY = 'highnoon-flick.v1';
-const base = () => ({ diff: 'normal', guide: 'full', sense: 'normal', vib: true, sfx: .8, mus: .55, quality: 'auto', earned: 0, plays: 0, duel: { easy: 0, normal: 0, hard: 0 }, best: {}, lessons: {}, keys: {} });
+/** キーパッドの置き方。l・r は左右のあき（画面の幅に対する割合）、h は高さの倍率、b は下の余白の段（0〜2） */
+export const PAD0 = { l: 0, r: 0, h: 1, b: 0 };
+const base = () => ({ diff: 'normal', guide: 'full', sense: 'normal', vib: true, sfx: .8, mus: .55, quality: 'auto', pad: { ...PAD0 }, earned: 0, plays: 0, duel: { easy: 0, normal: 0, hard: 0 }, best: {}, lessons: {}, keys: {} });
 export const save = base();
 export let storageOK = true;
-try { const old = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(save, old, { duel: { ...save.duel, ...old.duel } }); } catch { storageOK = false; }
+try { const old = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(save, old, { duel: { ...save.duel, ...old.duel }, pad: { ...PAD0, ...old.pad } }); } catch { storageOK = false; }
 export function persist() { try { localStorage.setItem(KEY, JSON.stringify(save)); storageOK = true; } catch { storageOK = false; } }
-export function resetAll() { const { diff, guide, sense, vib, sfx, mus, quality } = save; Object.assign(save, base(), { diff, guide, sense, vib, sfx, mus, quality }); persist(); }
+export function resetAll() { const { diff, guide, sense, vib, sfx, mus, quality, pad } = save; Object.assign(save, base(), { diff, guide, sense, vib, sfx, mus, quality, pad }); persist(); }
 
 export const DIFF = { easy: { name: 'やさしい', time: 1.6, pay: .7 }, normal: { name: 'ふつう', time: 1, pay: 1 }, hard: { name: 'むずかしい', time: .72, pay: 1.6 } };
 export const GUIDE = { full: '矢印つき', petal: '文字だけ', off: 'なし' };

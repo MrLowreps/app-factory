@@ -4,6 +4,7 @@ import { Actor, FPGun, coat } from './actors.js';
 import { MODES, OUTLAWS } from './modes.js';
 import { WORDS } from './words.js';
 import { LESSONS } from './lessons.js';
+import { FlickTyper } from './flick.js';
 import { initAudio, play, music, setVolume, setWind, pauseAudio } from './audio.js';
 import { save, persist, resetAll, storageOK, DIFF, GUIDE, SENSE, rank, recordKey, weakKana, finish } from './store.js';
 import { $, screen, toast, hud, panel } from './ui.js';
@@ -25,7 +26,7 @@ class Game {
     if (!document.createElement('canvas').getContext('webgl2')) { fail('このブラウザでは3D表示（WebGL2）が使えません。Safari か Chrome を新しくしてから開いてください。'); return; }
     await Promise.all(['40px Rye', '800 40px "Kaisei Tokumin"', '700 20px "Zilla Slab"'].map(f => document.fonts.load(f, 'A早撃ち').catch(() => {})));
     this.world = new World($('#game')); try { await this.world.load(k => { $('#load i').style.transform = `scaleX(${k})`; }); } catch (e) { console.error(e); fail('モデルを読み込めませんでした。PCの黒い窓が開いているか確かめて、もう一度開いてください。'); return; }
-    this.gun = new FPGun(this.world); this.portraits(); setVolume(save.sfx, save.mus); screen.init(); keyboard.init(s => { if (this.state === 'play' && !this.mode.over) this.mode.stroke(s); }); this.listen(); $('#load').remove(); this.menu();
+    this.gun = new FPGun(this.world); this.portraits(); setVolume(save.sfx, save.mus); screen.init(); keyboard.init(s => { if (this.state === 'pad') this.padStroke(s); if (this.state === 'play' && !this.mode.over) this.mode.stroke(s); }); this.listen(); $('#load').remove(); this.menu();
     let last = performance.now(); const loop = now => { const ms = Math.max(0, now - last), raw = Math.min(.05, ms / 1000);   /* 最初のコマの now は last より前のことがある */ last = now; this.frames++; this.step(raw); this.world.render(); if (this.state === 'play') this.world.adapt(ms); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
     document.fonts.load('800 32px "Kaisei Tokumin"', Object.values(WORDS).flat().map(w => w.t + w.k).join('') + OUTLAWS.map(o => o.name + o.say).join('')).catch(() => {});   // 決闘の最中に字体が切り替わらないよう先に読む
   }
@@ -35,10 +36,10 @@ class Game {
     addEventListener('contextmenu', e => e.preventDefault()); addEventListener('gesturestart', e => e.preventDefault());
     $('#stage').addEventListener('pointerdown', e => { if (this.state === 'play' && !e.target.closest('button')) this.mode.tap(); });
     $('#b-pause').addEventListener('click', () => this.pause()); $('#b-eye').addEventListener('click', () => { if (this.state === 'play') this.mode.deadeye?.(); }); $('#b-guide').addEventListener('click', () => { this.cycle('guide', GUIDE); keyboard.apply(); this.guideLabel(); play('ui'); });
-    const away = () => { if (this.state === 'play' && !this.mode.over) this.pause(); }; document.addEventListener('visibilitychange', () => { if (document.hidden) { away(); pauseAudio(true); } else if (this.state !== 'pause') pauseAudio(false); }); addEventListener('blur', away); matchMedia('(orientation:landscape) and (max-height:500px)').addEventListener('change', e => { if (e.matches) away(); });
+    const away = () => { if (this.state === 'play' && !this.mode.over) this.pause(); }; document.addEventListener('visibilitychange', () => { if (document.hidden) { away(); pauseAudio(true); } else if (this.state !== 'pause' && !(this.state === 'pad' && this.mode)) pauseAudio(false); }); addEventListener('blur', away); matchMedia('(orientation:landscape) and (max-height:500px)').addEventListener('change', e => { if (e.matches) away(); });
     addEventListener('keydown', e => { if (e.key === 'Escape') { if (this.state === 'play') away(); else if (this.state === 'pause') this.resume(); } });
   }
-  step(raw) { if (this.state === 'pause') return; const dt = raw * this.scale; this.raw = raw; this.clock += raw; const due = this.waits.filter(q => q.at <= this.clock); this.waits = this.waits.filter(q => q.at > this.clock); due.forEach(q => q.f()); if (this.state === 'play') this.mode.update(dt); else if (this.mode) for (const a of this.mode.actors) a.update(dt); this.hero?.update(raw); this.gun.update(raw); this.world.update(dt, raw); }
+  step(raw) { if (this.state === 'pause' || (this.state === 'pad' && this.mode)) return; const dt = raw * this.scale; this.raw = raw; this.clock += raw; const due = this.waits.filter(q => q.at <= this.clock); this.waits = this.waits.filter(q => q.at > this.clock); due.forEach(q => q.f()); if (this.state === 'play') this.mode.update(dt); else if (this.mode) for (const a of this.mode.actors) a.update(dt); this.hero?.update(raw); this.gun.update(raw); this.world.update(dt, raw); }
   /** 防衛戦の合間に装備を1つ選ぶ。選ぶまで時間は進まない */
   choose(list, f) { this.state = 'choose'; keyboard.input.cancelAll(); screen.open(`<div class="box"><h2>次の波に備える</h2><div class="list">${list.map((p, i) => `<button data-go="${i}"><b>${p.name}</b><span>${p.d}</span></button>`).join('')}</div></div>`, 'overlay', i => { screen.close(); this.state = 'play'; f(list[i]); }); }
   /** 実時間で s 秒後（スローの間も同じ速さで進む。一時停止中は止まる） */
@@ -61,9 +62,21 @@ class Game {
   play(id, opt = {}) { this.leave(); screen.close(); this.ses = new Session(); this.again = [id, opt]; $('#app').classList.add('playing'); this.world.resize(); this.guideLabel(); this.mode = new MODES[id](this, opt); this.state = 'play'; this.mode.start(); }
   leave() { this.mode?.dispose(); this.mode = null; this.hero?.remove(); this.hero = null; this.scale = 1; this.waits = []; keyboard.input.cancelAll(); this.world.clearFx(); this.world.dyn.clear(); this.combo(); }
   pause() {
-    if (this.state !== 'play' || this.mode.over) return; this.state = 'pause'; keyboard.input.cancelAll(); pauseAudio(true);
-    screen.open(`<div class="box"><h2>ひと休み</h2><div class="list"><button data-go="res" class="main">続ける</button><button data-go="retry">最初からやり直す</button><button data-go="menu">メニューへ戻る</button></div></div>`, 'overlay', k => { if (k === 'res') { this.resume(); return; } pauseAudio(false); if (k === 'retry') this.play(...this.again); else this.menu(); });
+    if (this.state !== 'play' || this.mode.over) return; this.state = 'pause'; keyboard.input.cancelAll(); pauseAudio(true); this.pauseMenu();
   }
+  pauseMenu() {
+    screen.open(`<div class="box"><h2>ひと休み</h2><div class="list"><button data-go="res" class="main">続ける</button><button data-go="retry">最初からやり直す</button><button data-go="pad">キーパッド調整</button><button data-go="menu">メニューへ戻る</button></div></div>`, 'overlay', k => { if (k === 'pad') { this.padEdit(() => { this.state = 'pause'; this.pauseMenu(); }); return; } if (k === 'res') { this.resume(); return; } pauseAudio(false); if (k === 'retry') this.play(...this.again); else this.menu(); });
+  }
+  /** キーパッドの大きさと位置を決める画面。実際に打って試せる。終わったら back へ戻る */
+  padEdit(back) {
+    const p = $('#panel'), was = { w: panel.w, ty: panel.ty, cls: p.className, nx: keyboard.nx, playing: !!this.mode }; this.state = 'pad'; $('#app').classList.add('playing', 'padedit'); this.padN = 0; this.padWord();
+    const draw = () => screen.open(`<h2>キーパッド調整</h2><p>金色のつまみを引くと、幅と高さが変わる。下のキーで試し打ちもできる</p><div class="pads"><button data-go="left">左寄せ</button><button data-go="wide">全幅</button><button data-go="right">右寄せ</button><button data-go="gap">下の余白<em>${['なし', '小', '大'][save.pad.b]}</em></button><button data-go="reset">元に戻す</button><button data-go="ok" class="main">完了</button></div>`, 'pad', k => {
+      if (k === 'gap') keyboard.gap(); else if (k === 'reset') keyboard.reset(); else if (k !== 'ok') keyboard.side(k); if (k !== 'ok') { draw(); return; }
+      keyboard.input.cancelAll(); $('#app').classList.remove('padedit'); if (!was.playing) $('#app').classList.remove('playing'); Object.assign(panel, { w: was.w, ty: was.ty }); p.className = was.cls; if (was.cls) panel.draw(); keyboard.hint(was.nx); back();
+    }); draw();
+  }
+  padWord() { const w = [{ t: '早撃ち', k: 'はやうち' }, { t: '賞金首', k: 'しょうきんくび' }, { t: '荒野', k: 'こうや' }, { t: '夕暮れ', k: 'ゆうぐれ' }][this.padN++ % 4]; this.padTy = new FlickTyper(w.k); panel.show(w, this.padTy, false); keyboard.hint(this.padTy.next); }
+  padStroke(s) { const ty = this.padTy; if (!ty.press(s)) { play('miss'); panel.bad(); } else play('key'); if (ty.done) this.padWord(); else { panel.draw(); keyboard.hint(ty.next); } }
   resume() { pauseAudio(false); screen.close(); this.ses.gap(); this.state = 'play'; }
   finish(id, r) {
     const s = this.ses, o = finish(id, { ...r, cpm: s.cpm, acc: s.acc, chars: s.chars }), wk = weakKana(5); this.state = 'result'; this.scale = 1; this.combo(); const rows = [['速さ', `${s.cpm}<small>文字/分</small>`], ['正確さ', `${(s.acc * 100).toFixed(1)}<small>%</small>`], ['フリックした数', `${s.strokes}<small>回</small>`], ['最長コンボ', `${s.maxCombo}<small>回</small>`]];
@@ -86,8 +99,8 @@ class Game {
   trainMenu() { const wk = weakKana(5); screen.open(`<div class="page"><button class="back" data-go="back">戻る</button><h2>修行</h2><p class="lead">時間制限なし。押すキーと向きをお手本で示す</p><div class="list two">${LESSONS.map(l => { const d = save.lessons[l.id], sub = l.kana ? [...l.kana].slice(0, 5).join('') + (l.kana.length > 5 ? '…' : '') : l.id === 'weak' ? wk.join('') || '記録から出題' : 'すべての文字'; return `<button data-go="${l.id}"><b>${l.name}</b><span>${sub}</span>${d ? `<em>${Math.round(d.acc * 100)}%</em>` : ''}</button>`; }).join('')}</div></div>`, 'sub', k => k === 'back' ? this.menu() : this.play('training', { lesson: k })); }
   settings() {
     const names = t => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.name || v])), onoff = { true: '入', false: '切' }, opt = [['diff', '難しさ', names(DIFF)], ['guide', 'お手本', GUIDE], ['sense', 'フリックの感度', names(SENSE)], ['vib', '振動（Androidのみ）', onoff], ['sfx', '効果音', { 0: '切', '0.4': '小', '0.8': '中', '1.2': '大' }], ['mus', '音楽', { 0: '切', '0.3': '小', '0.55': '中', '0.9': '大' }], ['quality', '画質', { auto: '自動', low: '軽い', high: '高い' }]];
-    const top = $('#screen').scrollTop; screen.open(`<div class="page"><button class="back" data-go="back">戻る</button><h2>設定</h2><p class="lead">押すたびに切りかわる</p><div class="list opts">${opt.map(([k, n, v]) => `<button data-go="${k}"><b>${n}</b><em>${v[save[k]]}</em></button>`).join('')}<button data-go="reset"><b>記録をすべて消す</b><em>${this.sure ? 'もう一度押すと消える' : ''}</em></button></div></div>`, 'sub', k => {
-      if (k === 'back') { this.sure = false; this.menu(); return; } if (k === 'reset') { if (this.sure) { resetAll(); toast('<b>記録を消した</b>'); } this.sure = !this.sure; this.settings(); return; }
+    const top = $('#screen').scrollTop; screen.open(`<div class="page"><button class="back" data-go="back">戻る</button><h2>設定</h2><p class="lead">押すたびに切りかわる</p><div class="list opts">${opt.map(([k, n, v]) => `<button data-go="${k}"><b>${n}</b><em>${v[save[k]]}</em></button>`).join('')}<button data-go="pad"><b>キーパッド調整</b><em>大きさと位置</em></button><button data-go="reset"><b>記録をすべて消す</b><em>${this.sure ? 'もう一度押すと消える' : ''}</em></button></div></div>`, 'sub', k => {
+      if (k === 'back') { this.sure = false; this.menu(); return; } if (k === 'pad') { this.sure = false; this.padEdit(() => { this.state = 'menu'; this.settings(); }); return; } if (k === 'reset') { if (this.sure) { resetAll(); toast('<b>記録を消した</b>'); } this.sure = !this.sure; this.settings(); return; }
       this.sure = false; this.cycle(k, opt.find(q => q[0] === k)[2]); setVolume(save.sfx, save.mus); keyboard.apply(); if (k === 'quality') this.world.resize(); if (k === 'vib') this.buzz(35); if (k === 'sfx') play('shot'); this.settings();
     }); $('#screen').scrollTop = top;
   }
