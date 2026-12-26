@@ -23,17 +23,18 @@ function faceOf(look) { let h = 7; for (const c of JSON.stringify(look.col || {}
 /** 描く回数を減らすため、いつも見えている体の部品を材質ごとに1つへまとめ、骨の一覧を全部の部品で共有する（モデルを読んだあと1回だけ）。
  *  表情で変形する部品（顔・まゆ・ひげ）、着せ替えの部品、手に持つ銃は、別々に動かすのでまとめない */
 export function joinBody(model) {
-  addFeet(model); fuse(model.getObjectByName('egun'), /^Gun/); model.updateMatrixWorld(true); const meshes = [], bones = [], own = new Map(), sets = new Map(), toModel = model.matrixWorld.clone().invert(); model.traverse(o => { if (o.isMesh) meshes.push(o); });
-  const bone = b => { let i = bones.indexOf(b); if (i < 0) i = bones.push(b) - 1; return i; };
+  addFeet(model); fuse(model.getObjectByName('egun'), /^Gun/); model.updateMatrixWorld(true); const meshes = [], bones = [], invs = [], keys = [], own = new Map(), sets = new Map(), toModel = model.matrixWorld.clone().invert(); model.traverse(o => { if (o.isMesh) meshes.push(o); });
+  // 服は腕と脚を開いた姿勢で作ってあり、骨との位置関係（inv）は部品ごとに違う。骨だけでなく inv も同じときだけ、同じ番号にする
+  const bone = (b, inv) => { const k = b.uuid + inv.elements.map(v => Math.round(v * 1e4)); let i = keys.indexOf(k); if (i < 0) { i = keys.push(k) - 1; bones.push(b); invs.push(inv); } return i; };
   const convert = o => {   // 頂点をモデル全体の座標にし、骨の番号を共有の一覧に付け替える
     const g = o.geometry, n = g.attributes.position.count, c = new THREE.BufferGeometry(), I = new Uint8Array(n * 4), W = new Float32Array(n * 4), col = new Float32Array(n * 3).fill(1), uv = new Float32Array(n * 2);
     for (const k of ['position', 'normal']) c.setAttribute(k, g.attributes[k].clone()); c.applyMatrix4(toModel.clone().multiply(o.matrixWorld)); if (g.attributes.color) for (let i = 0; i < n; i++) for (let e = 0; e < 3; e++) col[i * 3 + e] = g.attributes.color.getComponent(i, e); if (g.attributes.uv) for (let i = 0; i < n; i++) { uv[i * 2] = g.attributes.uv.getX(i); uv[i * 2 + 1] = g.attributes.uv.getY(i); }
-    const rigid = o.isSkinnedMesh ? 0 : bone(o.parent); for (let i = 0; i < n; i++) for (let e = 0; e < 4; e++) if (o.isSkinnedMesh) { const w = g.attributes.skinWeight.getComponent(i, e); if (w > 0) { I[i * 4 + e] = bone(o.skeleton.bones[g.attributes.skinIndex.getComponent(i, e)]); W[i * 4 + e] = w; } } else if (!e) { I[i * 4] = rigid; W[i * 4] = 1; }
+    const back = toModel.clone().multiply(o.matrixWorld).invert(), num = o.isSkinnedMesh ? o.skeleton.bones.map((b, i) => [b, o.skeleton.boneInverses[i].clone().multiply(o.bindMatrix).multiply(back)]) : null, rigid = num ? 0 : bone(o.parent, toModel.clone().multiply(o.parent.matrixWorld).invert()); for (let i = 0; i < n; i++) for (let e = 0; e < 4; e++) if (o.isSkinnedMesh) { const w = g.attributes.skinWeight.getComponent(i, e); if (w > 0) { I[i * 4 + e] = bone(...num[g.attributes.skinIndex.getComponent(i, e)]); W[i * 4 + e] = w; } } else if (!e) { I[i * 4] = rigid; W[i * 4] = 1; }
     c.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); c.setAttribute('color', new THREE.BufferAttribute(col, 3)); c.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); c.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4)); c.setIndex(g.index.clone()); return c;
   };
   for (const o of meshes) { let apart = !!o.morphTargetDictionary; for (let q = o; q && q !== model; q = q.parent) if (/^(acc_|hat_|egun|shirtfront)/.test(q.name)) apart = true; if (!apart) { const k = o.material.name; if (!sets.has(k)) sets.set(k, []); sets.get(k).push(o); } else if (o.isSkinnedMesh) own.set(o, convert(o)); }
   const made = []; for (const [name, l] of sets) { const m = (l.find(o => o.material.vertexColors) || l[0]).material, s = new THREE.SkinnedMesh(l.length > 1 ? mergeGeometries(l.map(convert)) : convert(l[0]), m); s.name = 'body_' + name; s.castShadow = s.receiveShadow = true; made.push(s); }
-  const sk = new THREE.Skeleton(bones, bones.map(b => toModel.clone().multiply(b.matrixWorld).invert())); for (const l of sets.values()) for (const o of l) o.removeFromParent(); for (const s of made) { model.add(s); s.bind(sk, new THREE.Matrix4()); } for (const [o, g] of own) { o.geometry = g; o.bind(sk, new THREE.Matrix4()); }
+  const sk = new THREE.Skeleton(bones, invs); for (const l of sets.values()) for (const o of l) o.removeFromParent(); for (const s of made) { model.add(s); s.bind(sk, new THREE.Matrix4()); } for (const [o, g] of own) { o.geometry = g; o.bind(sk, new THREE.Matrix4()); }
 }
 /** node の下の、test に合う材質の部品を1つにまとめる。色の違いは頂点の色に移し、質感は最初の材質にそろえる。skip は別に動く部品 */
 function fuse(node, test, skip = []) {

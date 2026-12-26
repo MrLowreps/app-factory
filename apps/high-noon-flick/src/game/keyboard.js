@@ -11,6 +11,10 @@ export const keyboard = {
     $('#bubble').innerHTML = '<b></b>'.repeat(5); const input = this.input = new FlickInput({ onStroke, onChange: s => this.bubble(s) }); this.apply(); this.place(); this.grips();
     root.addEventListener('pointerdown', e => { const k = e.target.closest('.key'); if (!k || (e.pointerType === 'mouse' && e.button !== 0)) return; try { root.setPointerCapture(e.pointerId); } catch { /* もう離れている */ } input.down(e.pointerId, k.dataset.k, e.clientX, e.clientY); });
     root.addEventListener('pointermove', e => input.move(e.pointerId, e.clientX, e.clientY)); root.addEventListener('pointerup', e => input.up(e.pointerId, e.clientX, e.clientY)); root.addEventListener('pointercancel', e => input.cancel(e.pointerId));
+    // スマホでは、離した知らせ（pointerup）が届かずに十字の文字が残ることがある。別の知らせ（touchend）でも見張り、残っていれば打ったことにして片づける
+    const clear = () => { if (input.touches.size || $('#bubble').className) input.cancelAll(); };
+    document.addEventListener('touchend', e => { for (const c of e.changedTouches) { const k = c.target.closest?.('.key')?.dataset.k; for (const [id, t] of [...input.touches]) if (t.key === k) input.up(id, c.clientX, c.clientY); } if (!e.touches.length) clear(); });
+    document.addEventListener('touchcancel', e => { if (!e.touches.length) clear(); }); for (const t of ['blur', 'pagehide']) window.addEventListener(t, clear);
   },
   /** キーパッドの大きさと位置を画面に当てる */
   place() { const p = save.pad, s = document.documentElement.style; s.setProperty('--pl', p.l); s.setProperty('--pr', p.r); s.setProperty('--ks', p.h); s.setProperty('--pb', p.b); },
