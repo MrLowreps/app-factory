@@ -2,7 +2,7 @@
 import { KEYS, KEY, FlickInput } from './flick.js';
 import { save, persist, SENSE, PAD0 } from './store.js';
 import { $ } from './ui.js';
-const lim = (v, a, b) => Math.min(b, Math.max(a, v)), NARROW = .28, WMIN = .66, HMIN = .85, HMAX = 1.35;
+const lim = (v, a, b) => Math.min(b, Math.max(a, v)), NARROW = .28, WMIN = .66, HMIN = .85, HMAX = 1.35, HOLD = 300;
 export const keyboard = {
   init(onStroke) {
     const root = this.root = $('#keys');
@@ -37,11 +37,12 @@ export const keyboard = {
     this.nx = next; this.root.querySelectorAll('.nx').forEach(e => { e.className = e.className.replace(/ nx| d\d/g, ''); e.querySelector('u').textContent = ''; });
     if (!next || save.guide !== 'full') return; const e = this.el[next.key]; e.className += ` nx d${next.dir}`; if (next.left > 1) e.querySelector('u').textContent = '×' + next.left;
   },
-  /** 押している間、そのキーの文字を指の周りに十字で並べ、今の向きの文字を赤くする。上下左右へずらしたら、選んだ文字だけを残して他は消す。お手本が「矢印つき」なら打つ文字に枠をつける */
-  bubble(s) {
+  /** 押している文字を赤く出す。すばやいタップやフリックでは、その1文字だけ。ずらさずに長押ししたときだけ、周りの文字も十字で並べる。お手本が「矢印つき」なら打つ文字に枠をつける */
+  bubble(s, all = false) {
+    clearTimeout(this.wait); if (s && !s.dir && !all) this.wait = setTimeout(() => this.bubble(s, true), HOLD);
     const b = $('#bubble'); this.root.querySelectorAll('.hold').forEach(e => e.classList.remove('hold')); if (!s) { b.className = ''; return; }
     const e = this.el[s.key], r = e.getBoundingClientRect(), a = $('#app').getBoundingClientRect(), want = save.guide === 'full' && this.nx?.key === s.key ? this.nx.dir : -1; e.classList.add('hold'); b.className = 'on';
-    [...b.children].forEach((c, i) => { const t = KEY[s.key].chars[i]; c.textContent = t; c.className = `c${i}${t && (!s.dir || i === s.dir) ? '' : ' no'}${t.length > 1 ? ' long' : '゛゜。、'.includes(t || 'x') ? ' mark' : ''}${i === s.dir ? ' hit' : i === want ? ' want' : ''}`; });
+    [...b.children].forEach((c, i) => { const t = KEY[s.key].chars[i]; c.textContent = t; c.className = `c${i}${t && (all || i === s.dir) ? '' : ' no'}${t.length > 1 ? ' long' : '゛゜。、'.includes(t || 'x') ? ' mark' : ''}${i === s.dir ? ' hit' : i === want ? ' want' : ''}`; });
     b.style.left = lim(r.left - a.left + r.width / 2, 74, a.width - 74) + 'px'; b.style.top = r.top - a.top + r.height / 2 + 'px';
   },
 };
