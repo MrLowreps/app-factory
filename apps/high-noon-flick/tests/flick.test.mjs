@@ -24,11 +24,12 @@ test('違うキーは入らず、状態も変わらない', () => {
   assert.ok(t.press(s('ka'))); assert.equal(t.composing, 'か'); assert.equal(t.target, 'が'); assert.deepEqual(t.next, { key: 'mod', dir: TAP, left: 1 });
   assert.equal(t.press(s('ma', UP)), false); assert.equal(t.composing, 'か'); assert.ok(t.press(M)); assert.equal(t.target, 'む'); assert.equal(t.press(M), false); assert.ok(t.press(s('ma', UP))); assert.ok(t.done); assert.equal(t.press(M), false);
 });
+test('直す文字がないときの切り替えキーは、間違いに数えない', () => { const t = new FlickTyper('がむ'); assert.ok(t.idle(M)); t.press(s('ka')); assert.ok(!t.idle(M)); t.press(M); assert.ok(t.idle(s('mod', LEFT))); assert.ok(!t.idle(s('ka'))); assert.equal(t.i, 1); });
 test('半濁点の途中は「ば」と表示される', () => { const t = new FlickTyper('ぱ'); t.press(s('ha')); assert.equal(t.next.left, 2); t.press(M); assert.equal(t.composing, 'ば'); assert.equal(t.next.left, 1); });
 test('指の動きから向きを決める', () => {
   assert.equal(direction(5, -8, 20), TAP); assert.equal(direction(-30, 9, 20), LEFT); assert.equal(direction(6, -40, 20), UP); assert.equal(direction(25, 20, 20), RIGHT); assert.equal(direction(-10, 22, 20), DOWN);
 });
-const rec = () => { const out = []; const f = new FlickInput({ onStroke: q => out.push(`${q.key}${q.dir}`), threshold: 20 }); return [f, out]; };
+const rec = () => { const out = []; const f = new FlickInput({ onStroke: q => out.push(`${q.key}${q.dir}`), }); return [f, out]; };
 test('指を離したときに決まる。戻せばタップになる', () => {
   const [f, out] = rec(); f.down(1, 'ka', 100, 100); f.move(1, 60, 100); assert.deepEqual(out, []); f.up(1, 60, 100); f.down(1, 'ka', 100, 100); f.move(1, 60, 100); f.move(1, 98, 100); f.up(1, 98, 100); assert.deepEqual(out, ['ka1', 'ka0']);
 });

@@ -8,7 +8,7 @@ export const keyboard = {
     const root = this.root = $('#keys');
     root.innerHTML = KEYS.map(k => `<div class="key ${k.id === 'mod' ? 'mod' : ''}" data-k="${k.id}"><div class="kf">${k.chars.map((c, i) => c ? `<span class="p${i}">${i === 0 && k.id === 'mod' ? '小<small>゛゜</small>' : c}</span>` : '').join('')}<u></u></div></div>`).join('');
     this.el = Object.fromEntries([...root.children].map(e => [e.dataset.k, e]));
-    const input = this.input = new FlickInput({ onStroke, onChange: s => this.bubble(s) }); this.apply(); this.place(); this.grips();
+    $('#bubble').innerHTML = '<b></b>'.repeat(5); const input = this.input = new FlickInput({ onStroke, onChange: s => this.bubble(s) }); this.apply(); this.place(); this.grips();
     root.addEventListener('pointerdown', e => { const k = e.target.closest('.key'); if (!k || (e.pointerType === 'mouse' && e.button !== 0)) return; try { root.setPointerCapture(e.pointerId); } catch { /* もう離れている */ } input.down(e.pointerId, k.dataset.k, e.clientX, e.clientY); });
     root.addEventListener('pointermove', e => input.move(e.pointerId, e.clientX, e.clientY)); root.addEventListener('pointerup', e => input.up(e.pointerId, e.clientX, e.clientY)); root.addEventListener('pointercancel', e => input.cancel(e.pointerId));
   },
@@ -33,9 +33,11 @@ export const keyboard = {
     this.nx = next; this.root.querySelectorAll('.nx').forEach(e => { e.className = e.className.replace(/ nx| d\d/g, ''); e.querySelector('u').textContent = ''; });
     if (!next || save.guide !== 'full') return; const e = this.el[next.key]; e.className += ` nx d${next.dir}`; if (next.left > 1) e.querySelector('u').textContent = '×' + next.left;
   },
-  /** 押している文字を指の上に出す */
+  /** 押している間、そのキーの文字を指の周りに十字で並べ、今の向きの文字を赤くする。お手本が「矢印つき」なら打つ文字に枠をつける */
   bubble(s) {
     const b = $('#bubble'); this.root.querySelectorAll('.hold').forEach(e => e.classList.remove('hold')); if (!s) { b.className = ''; return; }
-    const e = this.el[s.key], r = e.getBoundingClientRect(), a = $('#app').getBoundingClientRect(); e.classList.add('hold'); b.textContent = KEY[s.key].chars[s.dir] || '・'; b.className = 'on'; b.style.left = r.left - a.left + r.width / 2 + 'px'; b.style.top = r.top - a.top + 'px';
+    const e = this.el[s.key], r = e.getBoundingClientRect(), a = $('#app').getBoundingClientRect(), want = save.guide === 'full' && this.nx?.key === s.key ? this.nx.dir : -1; e.classList.add('hold'); b.className = 'on';
+    [...b.children].forEach((c, i) => { const t = KEY[s.key].chars[i]; c.textContent = t; c.className = `c${i}${t ? '' : ' no'}${t.length > 1 ? ' long' : '゛゜。、'.includes(t || 'x') ? ' mark' : ''}${i === s.dir ? ' hit' : i === want ? ' want' : ''}`; });
+    b.style.left = lim(r.left - a.left + r.width / 2, 74, a.width - 74) + 'px'; b.style.top = r.top - a.top + r.height / 2 + 'px';
   },
 };

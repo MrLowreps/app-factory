@@ -11,7 +11,7 @@ export function resetAll() { const { diff, guide, sense, vib, sfx, mus, quality,
 
 export const DIFF = { easy: { name: 'やさしい', time: 1.6, pay: .7 }, normal: { name: 'ふつう', time: 1, pay: 1 }, hard: { name: 'むずかしい', time: .72, pay: 1.6 } };
 export const GUIDE = { full: '矢印つき', petal: '文字だけ', off: 'なし' };
-export const SENSE = { high: { name: '高い', px: 13 }, normal: { name: 'ふつう', px: 20 }, low: { name: '低い', px: 30 } };
+export const SENSE = { high: { name: '高い', px: 8 }, normal: { name: 'ふつう', px: 12 }, low: { name: '低い', px: 20 } };
 const RANKS = [[0, '新米'], [800, '流れ者'], [2500, '用心棒'], [6000, '賞金稼ぎ'], [12000, '保安官補佐'], [22000, '保安官'], [40000, '荒野の伝説']];
 export const rank = () => RANKS.findLast(r => save.earned >= r[0])[1];
 

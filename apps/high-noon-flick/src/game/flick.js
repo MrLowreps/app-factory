@@ -31,6 +31,8 @@ export class FlickTyper {
   get composing() { if (this.taps < 0 || this.done) return ''; const b = info(this.target).base; return CYCLES.find(c => c[0] === b)[this.taps]; }
   /** 次に押すキー */
   get next() { if (this.done) return null; const t = info(this.target); return this.taps < 0 ? { key: t.key, dir: t.dir, left: 1 } : { key: 'mod', dir: TAP, left: t.taps - this.taps }; }
+  /** 直す文字がないときの切り替えキー。間違いに数えず、何も起こさない */
+  idle({ key }) { return key === 'mod' && this.taps < 0; }
   /** あと何回押すか */
   get strokesLeft() { return this.done ? 0 : strokesOf(this.chars.slice(this.i)) - (this.taps + 1); }
   /** 合っていれば true。違うキーは文字を入れずに false（消すキーはいらない） */
@@ -51,7 +53,7 @@ export function direction(dx, dy, threshold) {
 }
 /** 指の動きをキーと向きに直す。両手の親指で打つと次の指が先に触れることがあるので、そのとき前の指を確定して順番を守る */
 export class FlickInput {
-  constructor({ onStroke, onChange = () => {}, threshold = 20 }) { this.onStroke = onStroke; this.onChange = onChange; this.threshold = threshold; this.touches = new Map(); }
+  constructor({ onStroke, onChange = () => {}, threshold = 12 }) { this.onStroke = onStroke; this.onChange = onChange; this.threshold = threshold; this.touches = new Map(); }
   down(id, key, x, y) { for (const old of [...this.touches.keys()]) this._commit(old); this.touches.set(id, { key, x, y, dir: TAP }); this.onChange({ key, dir: TAP }); }
   move(id, x, y) { const t = this.touches.get(id); if (!t) return; const dir = direction(x - t.x, y - t.y, this.threshold); if (dir !== t.dir) { t.dir = dir; this.onChange({ key: t.key, dir }); } }
   up(id, x, y) { if (!this.touches.has(id)) return; this.move(id, x, y); this._commit(id); }

@@ -26,7 +26,7 @@ class Game {
     if (!document.createElement('canvas').getContext('webgl2')) { fail('このブラウザでは3D表示（WebGL2）が使えません。Safari か Chrome を新しくしてから開いてください。'); return; }
     await Promise.all(['40px Rye', '800 40px "Kaisei Tokumin"', '700 20px "Zilla Slab"'].map(f => document.fonts.load(f, 'A早撃ち').catch(() => {})));
     this.world = new World($('#game')); try { await this.world.load(k => { $('#load i').style.transform = `scaleX(${k})`; }); } catch (e) { console.error(e); fail('モデルを読み込めませんでした。PCの黒い窓が開いているか確かめて、もう一度開いてください。'); return; }
-    this.gun = new FPGun(this.world); await this.warm(); this.portraits(); setVolume(save.sfx, save.mus); screen.init(); keyboard.init(s => { if (this.state === 'pad') this.padStroke(s); if (this.state === 'play' && !this.mode.over) this.mode.stroke(s); }); this.listen(); $('#load').remove(); this.menu();
+    this.gun = new FPGun(this.world); await this.warm(); this.portraits(); setVolume(save.sfx, save.mus); screen.init(); keyboard.init(s => { if (this.state === 'pad') this.padStroke(s); if (this.state === 'play' && !this.mode.over && !this.mode.typer?.idle(s)) this.mode.stroke(s); }); this.listen(); $('#load').remove(); this.menu();
     let last = performance.now(); const loop = now => { const ms = Math.max(0, now - last), raw = Math.min(.05, ms / 1000);   /* 最初のコマの now は last より前のことがある */ last = now; this.frames++; this.step(raw); this.world.render(); if (this.state === 'play') this.world.adapt(ms); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
     document.fonts.load('800 32px "Kaisei Tokumin"', Object.values(WORDS).flat().map(w => w.t + w.k).join('') + OUTLAWS.map(o => o.name + o.say).join('')).catch(() => {});   // 決闘の最中に字体が切り替わらないよう先に読む
   }
@@ -85,7 +85,7 @@ class Game {
     }); draw();
   }
   padWord() { const w = [{ t: '早撃ち', k: 'はやうち' }, { t: '賞金首', k: 'しょうきんくび' }, { t: '荒野', k: 'こうや' }, { t: '夕暮れ', k: 'ゆうぐれ' }][this.padN++ % 4]; this.padTy = new FlickTyper(w.k); panel.show(w, this.padTy, false); keyboard.hint(this.padTy.next); }
-  padStroke(s) { const ty = this.padTy; if (!ty.press(s)) { play('miss'); panel.bad(); } else play('key'); if (ty.done) this.padWord(); else { panel.draw(); keyboard.hint(ty.next); } }
+  padStroke(s) { const ty = this.padTy; if (ty.idle(s)) return; if (!ty.press(s)) { play('miss'); panel.bad(); } else play('key'); if (ty.done) this.padWord(); else { panel.draw(); keyboard.hint(ty.next); } }
   resume() { pauseAudio(false); screen.close(); this.ses.gap(); this.state = 'play'; }
   finish(id, r) {
     const s = this.ses, o = finish(id, { ...r, cpm: s.cpm, acc: s.acc, chars: s.chars }), wk = weakKana(5); this.state = 'result'; this.scale = 1; this.combo(); const rows = [['速さ', `${s.cpm}<small>文字/分</small>`], ['正確さ', `${(s.acc * 100).toFixed(1)}<small>%</small>`], ['フリックした数', `${s.strokes}<small>回</small>`], ['最長コンボ', `${s.maxCombo}<small>回</small>`]];
