@@ -18,7 +18,7 @@ export class World {
     Object.assign(this.renderer, { toneMapping: THREE.ACESFilmicToneMapping }); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(52, 1, .03, 600); this.scene.add(this.camera);
     this.t = 0; this.shake = 0; this.cam = { pos: V(0, 2, 8), look: V(0, 1.5, -10), fov: 52 }; this.tw = null; this.models = {}; this.place = null; this.lift = 0; this.level = 1; this.frame = 0; this.slow = 0; this.canvas = canvas;
-    this.renderer.shadowMap.autoUpdate = false; this.renderer.info.autoReset = true; this.resize(); new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
+    this.renderer.shadowMap.autoUpdate = false; this.renderer.info.autoReset = true; this.resize(); new ResizeObserver(() => { this.resize(); this.render(); /* 大きさを変えると絵が消えるので、すぐ描き直す */ }).observe(canvas.parentElement);
   }
   resize() {
     const p = this.canvas.parentElement, w = this.W = p.clientWidth || 1, h = this.H = p.clientHeight || 1, L = this.cfg = save.quality === 'high' ? LEVELS[0] : save.quality === 'low' ? LEVELS[3] : LEVELS[this.level];

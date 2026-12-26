@@ -1,15 +1,31 @@
 // 画面の下のフリックキーボード。指の動きは flick.js の FlickInput に渡す
 import { KEYS, KEY, FlickInput } from './flick.js';
-import { save, SENSE } from './store.js';
+import { save, persist, SENSE, PAD0 } from './store.js';
 import { $ } from './ui.js';
+const lim = (v, a, b) => Math.min(b, Math.max(a, v)), NARROW = .28, WMIN = .66, HMIN = .85, HMAX = 1.35;
 export const keyboard = {
   init(onStroke) {
     const root = this.root = $('#keys');
     root.innerHTML = KEYS.map(k => `<div class="key ${k.id === 'mod' ? 'mod' : ''}" data-k="${k.id}"><div class="kf">${k.chars.map((c, i) => c ? `<span class="p${i}">${i === 0 && k.id === 'mod' ? '小<small>゛゜</small>' : c}</span>` : '').join('')}<u></u></div></div>`).join('');
     this.el = Object.fromEntries([...root.children].map(e => [e.dataset.k, e]));
-    const input = this.input = new FlickInput({ onStroke, onChange: s => this.bubble(s) }); this.apply();
+    const input = this.input = new FlickInput({ onStroke, onChange: s => this.bubble(s) }); this.apply(); this.place(); this.grips();
     root.addEventListener('pointerdown', e => { const k = e.target.closest('.key'); if (!k || (e.pointerType === 'mouse' && e.button !== 0)) return; try { root.setPointerCapture(e.pointerId); } catch { /* もう離れている */ } input.down(e.pointerId, k.dataset.k, e.clientX, e.clientY); });
     root.addEventListener('pointermove', e => input.move(e.pointerId, e.clientX, e.clientY)); root.addEventListener('pointerup', e => input.up(e.pointerId, e.clientX, e.clientY)); root.addEventListener('pointercancel', e => input.cancel(e.pointerId));
+  },
+  /** キーパッドの大きさと位置を画面に当てる */
+  place() { const p = save.pad, s = document.documentElement.style; s.setProperty('--pl', p.l); s.setProperty('--pr', p.r); s.setProperty('--ks', p.h); s.setProperty('--pb', p.b); },
+  /** 左寄せ・全幅・右寄せ */
+  side(k) { const p = save.pad; p.l = k === 'right' ? NARROW : 0; p.r = k === 'left' ? NARROW : 0; this.place(); persist(); },
+  gap() { save.pad.b = (save.pad.b + 1) % 3; this.place(); persist(); },
+  reset() { Object.assign(save.pad, PAD0); this.place(); persist(); },
+  /** 調整中だけ出る左右のつまみ。横に引くと幅、縦に引くと高さが変わる */
+  grips() {
+    for (const [id, k, o, sign] of [['#grip-l', 'l', 'r', 1], ['#grip-r', 'r', 'l', -1]]) {
+      const e = $(id); let d = null;
+      e.addEventListener('pointerdown', v => { e.setPointerCapture(v.pointerId); d = { id: v.pointerId, x: v.clientX, y: v.clientY, w: save.pad[k], h: save.pad.h, u: $('#keys').offsetHeight / save.pad.h }; });
+      e.addEventListener('pointermove', v => { if (!d || v.pointerId !== d.id) return; const p = save.pad; p[k] = lim(d.w + sign * (v.clientX - d.x) / $('#app').clientWidth, 0, 1 - WMIN - p[o]); if (p[k] < .02) p[k] = 0; p.h = lim(d.h + (d.y - v.clientY) / d.u, HMIN, HMAX); if (Math.abs(p.h - 1) < .02) p.h = 1; this.place(); });
+      const end = v => { if (d && v.pointerId === d.id) { d = null; persist(); } }; e.addEventListener('pointerup', end); e.addEventListener('pointercancel', end);
+    }
   },
   apply() { this.input.threshold = SENSE[save.sense].px; $('#deck').className = 'g-' + save.guide; this.hint(this.nx); },
   /** 次に押すキーのお手本。next は FlickTyper の next */
